@@ -1,148 +1,435 @@
-# 📊 Data Visualization Dashboard (Side Project)
+# 📊 Self-Service BI Dashboard Builder
 
-Excel 파일을 기반으로 데이터 집합을 생성하고,  
-이를 다양한 차트로 시각화할 수 있는 **웹 기반 데이터 시각화 대시보드**입니다.
+Excel 데이터를 기반으로 Dataset을 생성하고,
+사용자가 직접 분석 화면을 구성할 수 있는 **Self-Service BI Platform**입니다.
 
-본 프로젝트는 현재 **개발 진행 중(WIP)**이며,  
-Excel 데이터를 빠르게 탐색하고 시각화할 수 있는  
-**개인용 BI 도구**를 목표로 합니다.
+데이터 업로드부터 Dataset Modeling, Visualization,
+Dashboard 구성 및 사용자 인증까지 BI 분석 Workflow를 하나의 환경에서 제공합니다.
+
+🚧 This project is under active development.
 
 🔗 Demo  
-- Demo: https://wemake.bar/
+- https://wemake.bar/
+
 
 ---
 
-## ✨ 주요 기능
+# 🖥 Preview
 
-- Excel 파일 업로드 및 자동 데이터 집합 생성
-- Sheet 단위 데이터 관리 (Table / Column 구조)
-- 데이터 집합 기반 차트 시각화
-- 드래그 앤 드롭 기반 대시보드 레이아웃
-- eCharts 기반 다양한 시각화 컴포넌트
-- 차트별 상세 설정
-  - 축 (X / Y)
-  - 차원 (Dimension)
-  - 측정값 (Measure)
-  - 집계 방식 (SUM, AVG 등)
+
+## Dashboard Builder
+
+사용자가 생성한 Chart를 Drag & Drop 방식으로 배치하여
+분석 Dashboard를 구성할 수 있습니다.
+
+
+![Dashboard Preview](./docs/images/dashboard-preview.png)
+
+
 
 ---
 
-## 📐 데이터 구조 설계 원칙
+# ✨ 주요 기능
 
-본 프로젝트는 Excel 파일을 업로드하여 데이터 집합(Dataset)을 생성할 때  
-**명확한 데이터 구조 규칙**을 기반으로 동작합니다.
 
-### Sheet → Table 매핑 규칙
+## 📂 Dataset Builder
 
-- Excel 파일의 **각 Sheet는 하나의 Table(Dataset)** 로 인식됩니다.
-- 모든 Sheet는 **동일한 구조 규칙을 반드시 만족해야 합니다.**
+Excel 데이터를 분석 가능한 Dataset 구조로 변환하고 관리합니다.
 
-### 컬럼 메타데이터 규칙
+- Excel File Upload
+- Sheet 기반 Dataset 생성
+- Column Metadata 기반 데이터 구조 정의
+- 데이터 타입 및 컬럼 정보 관리
+- Dataset Preview
 
-- **첫 번째 행(Row)은 테이블의 컬럼 메타데이터로 해석됩니다.**
-  - 각 셀 값은 컬럼명(Column Name)으로 사용됩니다.
-- 컬럼 메타데이터는 데이터 집합의 구조를 정의하는 기준이 됩니다.
 
-### Raw 데이터 규칙
+### Preview
 
-- **두 번째 행부터는 Raw 데이터(Row Data)** 로 처리됩니다.
-- 각 Row는 첫 번째 행에서 정의된 컬럼 구조를 따라야 합니다.
-- 컬럼 메타데이터가 없거나,  
-  데이터 행이 해당 구조를 만족하지 않는 경우 데이터 집합으로 등록할 수 없습니다.
+![Dataset Builder](./docs/images/dataset-builder.png)
 
-> ⚠️ 본 프로젝트는  
-> *"첫 행은 컬럼, 이후 행은 데이터"* 구조를 전제로 설계되어 있으며,  
-> 이 조건을 만족하지 않는 Excel 파일은 업로드 대상이 아닙니다.
 
-#### 예시
+
+---
+
+## 📊 Chart Builder
+
+Dataset 기반으로 분석용 Visualization을 생성합니다.
+
+- Dimension / Measure 기반 Chart 생성
+- Aggregation 설정
+
+  - SUM
+  - AVG
+  - COUNT
+
+
+- Chart별 상세 설정
+
+  - X Axis
+  - Y Axis
+  - Category
+  - Value
+
+
+### Preview
+
+![Chart Builder](./docs/images/chart-builder.png)
+
+
+
+---
+
+## 🖥 Dashboard Builder
+
+사용자가 직접 분석 화면을 구성할 수 있는 Dashboard 환경을 제공합니다.
+
+Features:
+
+- Drag & Drop 기반 Layout 구성
+- Widget 기반 Dashboard 생성
+- Chart Component 배치
+- Dashboard Configuration 관리
+
+
+
+---
+
+## 🔐 User Authentication
+
+사용자 기반 서비스 운영을 위한 인증 기능을 구현했습니다.
+
+Features:
+
+- Supabase Authentication 기반 로그인
+- 사용자 Session 관리
+- 사용자별 Dashboard 관리 구조
+- Protected Route 구성
+
+
+
+---
+
+# 🏗 Architecture
+
+```
+                 User
+
+                  ↓
+
+        Supabase Authentication
+
+                  ↓
+
+              React App
+
+                  ↓
+
+          API / Data Layer
+
+                  ↓
+
+       TypeORM + Database
+
+                  ↓
+
+          Dataset Storage
+
+                  ↓
+
+        Chart / Dashboard Engine
+```
+
+
+
+---
+
+# 📐 Dataset Modeling
+
+
+Excel 데이터를 단순 변환하는 방식이 아닌,
+Metadata 기반 Dataset Model을 설계했습니다.
+
+
+## Sheet → Dataset Mapping
+
+- Excel Sheet 단위 Dataset 생성
+- Dataset별 Column Metadata 관리
+- 분석 가능한 데이터 구조 정의
+
+
+## Column Metadata
+
+
+첫 번째 Row는 Column Metadata로 사용합니다.
+
+
+Example:
+
 
 | id | name | age |
-|----|------|-----|
-| 1  | Kim  | 28  |
-| 2  | Lee  | 31  |
+|---|---|---|
+| 1 | Kim | 28 |
+| 2 | Lee | 31 |
 
-- `id`, `name`, `age` → 컬럼 메타데이터
-- 그 아래 행 → 데이터 레코드
 
----
+Data Structure:
 
-## 🧩 화면 구성
 
-### 공통 레이아웃
+```
+Column Metadata
 
-- 모든 화면에서 공통적으로 사용되는 레이아웃
-- 데이터 집합 탐색 및 화면 전환을 위한 Navigation 구조
-- shadcn/ui 기반 Sidebar 구성
+        ↓
 
-### Upload
+Raw Data
 
-- Excel 파일 업로드
-- Sheet 단위 데이터 집합 미리보기
-- 데이터 집합 등록 기능
+        ↓
 
-### Data Visualization
+Dataset
 
-- 등록된 데이터 집합 기반 시각화
-- 차트 컴포넌트 구성 및 설정
-- 자유로운 대시보드 레이아웃 구성
+        ↓
+
+Visualization
+```
+
+
 
 ---
 
-## 🛠 사용 기술
-### Frontend
+# 🧩 Screen Configuration
+
+
+## Authentication
+
+- Login
+- User Session Management
+- Protected Route 구성
+
+
+
+## Upload
+
+Excel 데이터를 Dataset으로 생성합니다.
+
+Features:
+
+- Excel Upload
+- Sheet Preview
+- Dataset 생성
+
+
+
+## Data Visualization
+
+Dataset 기반 Dashboard를 구성합니다.
+
+Features:
+
+- Chart 생성
+- Chart Configuration
+- Dashboard Layout 구성
+
+
+
+---
+
+# 🛠 Tech Stack
+
+
+## Frontend
+
 - React 19
 - TypeScript
 - React Router v7
 - Vite
 
-### UI / Design System
+
+
+## UI / Design System
+
 - Tailwind CSS
-- shadcn/ui (Radix UI 기반)
+- shadcn/ui
+- Radix UI
 - Material UI
 - MUI X TreeView
 - Lucide Icons
 
-### Data & Visualization
+
+
+## Backend & Database
+
+- TypeORM
+- better-sqlite3
+- Supabase
+
+
+
+## Authentication
+
+- Supabase Auth
+
+
+
+## Data & Visualization
+
 - Apache ECharts
 - echarts-for-react
 - xlsx
 
-### Dashboard & Interaction
+
+
+## Dashboard & Interaction
+
 - flexlayout-react
 - motion
 
-### Form & Validation
-- react-hook-form
-- zod
+
+
+## Form & Validation
+
+- React Hook Form
+- Zod
+
+
 
 ---
 
-## 🚀 프로젝트 목적
+# 🔥 Technical Challenges
 
-이 프로젝트는  
-**Excel 기반 데이터를 빠르게 시각화하고 탐색할 수 있는 개인용 BI 도구**를 목표로 합니다.
 
-- 복잡한 설정 없이 데이터 업로드
-- 데이터 구조를 명확히 정의한 데이터 집합 관리
-- 차트 중심의 직관적인 데이터 탐색
+## 1. Metadata 기반 Dataset Architecture
+
+
+### Problem
+
+Excel 데이터는 자유도가 높아
+일관된 분석 구조를 만들기 어렵습니다.
+
+
+### Solution
+
+Column Metadata 기반 Dataset Model을 설계하여
+
+```
+Excel
+
+↓
+
+Metadata Model
+
+↓
+
+Dataset
+
+↓
+
+Visualization
+```
+
+데이터 흐름을 명확하게 분리했습니다.
+
+
 
 ---
 
-## 📌 향후 계획 (Planned)
+## 2. Dynamic Dashboard System
 
-- 📤 데이터 및 대시보드 **Export 기능**
-- 💾 **JSON 기반 대시보드 저장 및 불러오기**
-- 📊 새로운 시각화 컴포넌트 추가
+
+### Problem
+
+사용자가 원하는 형태로 분석 화면을 구성할 수 있는
+Flexible한 Layout 구조가 필요했습니다.
+
+
+### Solution
+
+- Widget 기반 Component Architecture
+- Drag & Drop Layout 적용
+- Dashboard Configuration 관리
+
+
+
+---
+
+## 3. 사용자 기반 서비스 구조
+
+
+### Problem
+
+개인 분석 도구가 아닌
+사용자별 데이터와 Dashboard를 관리할 수 있는 구조가 필요했습니다.
+
+
+### Solution
+
+- Supabase Authentication 적용
+- Session 기반 사용자 관리
+- TypeORM Entity 기반 데이터 관리
+- Database Layer 구성
+
+
+
+---
+
+# 🚀 Project Goal
+
+
+BI 도구는 데이터 모델링과 분석 과정에서 높은 진입 장벽을 가지고 있습니다.
+
+
+본 프로젝트는 사용자가 직접 데이터를 업로드하고,
+
+
+```
+Authentication
+
+        ↓
+
+Dataset Modeling
+
+        ↓
+
+Visualization
+
+        ↓
+
+Dashboard
+```
+
+
+까지 연결되는 Self-Service BI 환경 구축을 목표로 합니다.
+
+
+
+---
+
+# 📌 Future Plans
+
+
+- 📤 Dataset / Dashboard Export 기능
+- 💾 Dashboard Configuration 저장 및 불러오기
+- 📊 추가 Visualization Component 개발
+
   - Heatmap
   - Stacked Chart
   - Custom Chart
-- 📂 데이터 집합 관리 기능 강화
-- 🔐 사용자 권한 및 데이터 접근 제어
+
+
+- 🤖 AI 기반 Chart Recommendation
+- 📈 Dashboard Sharing 기능
+- 🔐 Role Based Access Control (RBAC)
+
+
 
 ---
 
-### 👀 한 줄 요약
+# 👀 Summary
 
-Excel 데이터를 구조화하여 데이터 집합으로 관리하고,  
-드래그 앤 드롭 대시보드에서 자유롭게 시각화할 수 있는  
-**개발 진행 중인(Web BI) 사이드 프로젝트**
+
+Excel 데이터를 Dataset으로 구조화하고,
+
+Dimension / Measure 기반 Visualization과
+
+사용자 기반 Dashboard Builder를 제공하는
+
+
+**Web 기반 Self-Service BI Platform 프로젝트입니다.**
