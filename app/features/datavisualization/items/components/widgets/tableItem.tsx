@@ -13,7 +13,7 @@ const TableItem = (props: ItemProps) => {
   return (
     <WidgetFrame {...props}>
       {table && (
-        <div className={`h-full ${compact ? "mt-0.5 overflow-hidden text-[9px]" : "mt-2 overflow-auto text-sm"}`}>
+        <div className={`h-full ${compact ? "mt-0.5 overflow-hidden text-[9px]" : "scrollbar-thin mt-2 overflow-auto text-sm"}`}>
           <table className="w-full border-collapse">
             <thead className="sticky top-0 bg-background">
               <tr className="border-b">

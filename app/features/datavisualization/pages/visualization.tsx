@@ -268,7 +268,7 @@ const Visualization = () => {
       {headerSlot && createPortal(toolbar, headerSlot)}
 
       {/* 패널 캔버스: 쌓인 패널이 화면에 다 들어가면 그대로, 눌릴 만큼 많을 때만 최소 크기를 두고 스크롤 */}
-      <div className="dashboard-canvas relative h-full overflow-auto rounded-xl bg-muted/50">
+      <div className="dashboard-canvas scrollbar-thin relative h-full overflow-auto rounded-xl bg-muted/50">
         <div className="relative h-full" style={{ minHeight: canvasMin.height, minWidth: canvasMin.width }}>
           <Layout
             model={model}

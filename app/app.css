@@ -149,3 +149,34 @@ body {
     @apply bg-background text-foreground;
   }
 }
+/*
+ * 얇은 스크롤바 (표 위젯, 업로드 화면 등 안쪽 스크롤 영역)
+ * Chrome·Edge·Safari: ::-webkit-scrollbar 로 화살표 없는 둥근 막대.
+ * 그 외(Firefox): 표준 scrollbar-width/color. Chrome 은 표준 속성을 함께 쓰면 ::-webkit-scrollbar 를 무시하므로 분리
+ */
+@utility scrollbar-thin {
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  &::-webkit-scrollbar-track,
+  &::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-button {
+    display: none;
+  }
+  &::-webkit-scrollbar-thumb {
+    background-color: var(--border);
+    background-clip: content-box;
+    border: 2px solid transparent;
+    border-radius: 9999px;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: var(--muted-foreground);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+}
