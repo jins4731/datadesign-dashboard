@@ -13,8 +13,17 @@ import {
 } from "~/common/components/ui/select";
 import { DEFAULT_COLORS } from "~/engine/default/echart-options.defaults";
 import { acceptsType, type SlotSpec } from "~/engine/items/specs";
-import { aggregations, type AggregationType } from "~/engine/types/aggregation.types";
-import { columnRef, isRoleRef, roleRef, type FieldRef, type ItemBind, type SlotValue } from "~/engine/types/binding.types";
+import { aggregations, DATE_GRAINS, type AggregationType, type DateGrain } from "~/engine/types/aggregation.types";
+import {
+  columnRef,
+  DEFAULT_DATE_GRAIN,
+  isRoleRef,
+  roleRef,
+  type FieldRef,
+  type ItemBind,
+  type SlotValue,
+} from "~/engine/types/binding.types";
+import { GRAIN_LABELS } from "~/engine/utils/dateGrain";
 import type { TableNode } from "~/root";
 
 /** 아이템이 쓰는 데이터 소스에서 고를 수 있는 것들 */
@@ -51,6 +60,14 @@ const SlotEditor = ({
   context: SlotEditorContext;
 }) => {
   const columns = context.table?.children ?? [];
+
+  /** 슬롯 값이 실제로 가리키는 컬럼의 타입 (역할이면 매핑된 컬럼 기준) */
+  const columnTypeOf = (value: SlotValue) => {
+    const column = isRoleRef(value.ref)
+      ? context.roles.find((r) => r.key === (value.ref as { role: string }).role)?.column
+      : value.ref.column;
+    return columns.find((c) => c.label === column)?.type;
+  };
 
   const setSlot = (slotKey: string, values: SlotValue[]) => onChange({ ...bind, [slotKey]: values });
 
@@ -130,6 +147,22 @@ const SlotEditor = ({
                       </SelectGroup>
                     </SelectContent>
                   </Select>
+
+                  {slot.kind === "dimension" && value && columnTypeOf(value) === "date" && (
+                    <Select
+                      value={value.grain ?? DEFAULT_DATE_GRAIN}
+                      onValueChange={(grain) => updateRow(index, { grain: grain as DateGrain })}
+                    >
+                      <SelectTrigger className="h-8 w-[100px] shrink-0 text-xs" aria-label="날짜 단위">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {DATE_GRAINS.map((g) => (
+                          <SelectItem key={g} value={g}>{GRAIN_LABELS[g]} 단위</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
 
                   {slot.kind === "measure" && (
                     <>

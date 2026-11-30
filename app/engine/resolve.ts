@@ -2,7 +2,15 @@ import type { TableData, TableNode } from "~/root";
 import { DEFAULT_COLORS } from "./default/echart-options.defaults";
 import { acceptsType, ITEM_SPECS } from "./items/specs";
 import type { DimensionField, MeasureField } from "./types/aggregation.types";
-import { columnRef, isRoleRef, type DataMapping, type FieldRef, type ItemBind, type SourceBinding } from "./types/binding.types";
+import {
+  columnRef,
+  DEFAULT_DATE_GRAIN,
+  isRoleRef,
+  type DataMapping,
+  type FieldRef,
+  type ItemBind,
+  type SourceBinding,
+} from "./types/binding.types";
 import type { ChartSettings, ChartType, ResolvedChartConfig } from "./types/chart-config.types";
 import { createAxisChartOptions } from "./charts/axisChart";
 import { createPieChartOptions } from "./charts/pieChart";
@@ -55,7 +63,9 @@ export function resolveItem(
     for (const { value, column } of slot.multiple ? values : values.slice(0, 1)) {
       if (slot.kind === 'dimension') {
         usedKeys.add(column);
-        dimensions.push({ field: column, label: column, parentId: table.id, sort: value.sort ?? 'asc', isSelected: true });
+        // 같은 매핑이라도 연결된 컬럼이 날짜일 때만 단위로 묶음 (텍스트 "2025-01" 같은 컬럼은 그대로)
+        const grain = columnTypes.get(column) === 'date' ? value.grain ?? DEFAULT_DATE_GRAIN : undefined;
+        dimensions.push({ field: column, label: column, parentId: table.id, sort: value.sort ?? 'asc', isSelected: true, grain });
       } else {
         const agg = value.agg ?? 'sum';
         // 같은 컬럼을 다른 집계로 두 번 쓰면 집계 결과 키가 겹치므로 라벨을 구분

@@ -31,7 +31,7 @@ const periodRole: TemplateRole = {
   label: '기간',
   type: 'string',
   required: false,
-  description: '월·분기 등 텍스트 형식 기간 (예: 2025-01)',
+  description: '날짜 컬럼(주문일 등)이면 월 단위로 묶어 표시, 텍스트 기간(예: 2025-01)도 가능',
   hints: ['월', '기간', '일자', '날짜', '연도', '분기', '주문일', '거래일', '판매일', '결제일', '일시',
     'month', 'date', 'period', 'year', 'quarter'],
   sample: { values: ['2025-01', '2025-02', '2025-03', '2025-04', '2025-05', '2025-06'], sequential: true },
@@ -73,7 +73,7 @@ export const TEMPLATES: DashboardTemplate[] = [
     ],
     items: [
       { id: 'item-line-1', type: 'line', title: '기간별 매출 추이', source: 'sales',
-        bind: { x: [r('period')], values: [r('amount', 'sum')] } },
+        bind: { x: [{ ...r('period'), grain: 'month' }], values: [r('amount', 'sum')] } },
       { id: 'item-bar-1', type: 'bar', title: '카테고리별 매출', source: 'sales',
         bind: { x: [r('category')], values: [r('amount', 'sum')] } },
       { id: 'item-pie-1', type: 'pie', title: '카테고리 매출 비중', source: 'sales',

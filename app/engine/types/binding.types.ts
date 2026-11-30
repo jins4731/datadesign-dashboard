@@ -1,4 +1,4 @@
-import type { AggregationType, SortType } from "./aggregation.types";
+import type { AggregationType, DateGrain, SortType } from "./aggregation.types";
 
 /**
  * 슬롯에 들어가는 값이 가리키는 대상.
@@ -14,7 +14,11 @@ export interface SlotValue {
   color?: string;
   digits?: number;
   sort?: SortType;
+  /** dimension 슬롯에 날짜 컬럼이 연결됐을 때 묶는 단위 (없으면 월). 날짜가 아닌 컬럼이면 무시 */
+  grain?: DateGrain;
 }
+
+export const DEFAULT_DATE_GRAIN: DateGrain = 'month';
 
 /** 아이템의 슬롯 key → 값 목록 (단일 슬롯도 배열로 통일) */
 export type ItemBind = Record<string, SlotValue[]>;

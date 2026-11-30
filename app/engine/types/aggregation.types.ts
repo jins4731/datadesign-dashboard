@@ -3,12 +3,18 @@ export const aggregations: AggregationType[] = ['sum', 'avg', 'min', 'max', 'cou
 export type AggregationType = 'sum' | 'avg' | 'min' | 'max' | 'count' | 'distinctCount';
 export type SortType = 'asc' | 'desc' | null;
 
+/** 날짜 컬럼을 묶는 단위 */
+export type DateGrain = 'day' | 'week' | 'month' | 'quarter' | 'year';
+export const DATE_GRAINS: DateGrain[] = ['day', 'week', 'month', 'quarter', 'year'];
+
 export interface DimensionField {
   field: string;
   label: string;
   parentId?: string;
   sort?: SortType;
   isSelected: boolean;
+  /** 날짜 컬럼일 때 묶는 단위. 있으면 값을 단위별 구간(예: 2025-01)으로 바꿔 묶고 시간 순으로 정렬 */
+  grain?: DateGrain;
 }
 
 export interface MeasureField {
