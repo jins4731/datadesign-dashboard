@@ -24,10 +24,26 @@ function sampleValue(role: TemplateRole, rowIndex: number, random: () => number)
     }
     return sample.values[Math.floor(random() * sample.values.length)];
   }
+  if ('dateRange' in sample) {
+    // 기간을 행 수만큼 고르게 나눠 날짜 순으로 배분 (업로드 정리 단계와 같은 "YYYY-MM-DD" 형식)
+    const start = Date.UTC(...isoParts(sample.dateRange[0]));
+    const end = Date.UTC(...isoParts(sample.dateRange[1]));
+    const t = new Date(start + Math.floor(((end - start) * rowIndex) / Math.max(SAMPLE_ROWS - 1, 1) / 86400000) * 86400000);
+    return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
+  }
   const [min, max] = sample.range;
   const value = min + random() * (max - min);
   return sample.integer ? Math.round(value) : Number(value.toFixed(2));
 }
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const isoParts = (iso: string): [number, number, number] => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return [y, m - 1, d];
+};
+
+/** 샘플 컬럼의 타입: 날짜 샘플이면 date, 아니면 역할 타입 */
+export const sampleColumnType = (role: TemplateRole) => ('dateRange' in role.sample ? 'date' : role.type);
 
 /**
  * 템플릿의 샘플 데이터셋과, 그 데이터에 정확히 맞는 매핑.
@@ -52,7 +68,7 @@ export function buildSampleDataset(template: DashboardTemplate): { dataTables: T
           id: `${sheetName}_${role.label}`,
           parentId: sheetName,
           label: role.label,
-          type: role.type,
+          type: sampleColumnType(role),
         })),
       },
       data,

@@ -3,12 +3,14 @@ import type { ChartType } from "~/engine/types/chart-config.types";
 
 /**
  * 샘플 데이터 생성 규칙 (갤러리 미리보기 · 샘플 엑셀용)
- * - values: 목록에서 무작위 선택. sequential 이면 행 순서대로 고르게 배분 (기간 등)
- * - range:  범위 안의 무작위 숫자
+ * - values:    목록에서 무작위 선택. sequential 이면 행 순서대로 고르게 배분
+ * - range:     범위 안의 무작위 숫자
+ * - dateRange: 기간 안의 날짜를 행 순서대로 고르게 배분 ("YYYY-MM-DD"). 샘플 컬럼 타입은 date
  */
 export type RoleSample =
   | { values: string[]; sequential?: boolean }
-  | { range: [number, number]; integer?: boolean };
+  | { range: [number, number]; integer?: boolean }
+  | { dateRange: [string, string] };
 
 /** 역할: 템플릿 속 빈칸 (예: 「매출액」). 사용자가 실제 컬럼에 연결합니다. */
 export interface TemplateRole {

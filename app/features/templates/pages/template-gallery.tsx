@@ -1,11 +1,12 @@
 import { Link, useOutletContext } from "react-router";
-import { ArrowRight, Database, Upload } from "lucide-react";
+import { ArrowRight, Database, FileDown, Upload } from "lucide-react";
 import { Button } from "~/common/components/ui/button";
 import { requireUser } from "~/server/auth.server";
 import type { TableData } from "~/root";
 import type { Route } from "./+types/template-gallery";
 import { TEMPLATES } from "../data/templates";
 import TemplatePreview from "../components/template-preview";
+import { downloadSampleExcel } from "../utils/sampleExcel";
 
 export function meta({}: Route.MetaArgs) {
   return [{ title: "대시보드 템플릿" }];
@@ -39,6 +40,8 @@ const TemplateGallery = () => {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed bg-muted/30 px-4 py-3">
           <p className="text-sm text-muted-foreground">
             템플릿을 적용하려면 먼저 엑셀 파일을 업로드해 데이터 테이블을 추가하세요.
+            <br />
+            어떤 형식으로 준비할지 모르겠다면 <strong className="font-medium text-foreground">샘플 엑셀</strong>을 받아 데이터를 채워 올리면 자동으로 연결됩니다.
           </p>
           <Button asChild size="sm" className="gap-1.5">
             <Link to="/fileupload">
@@ -78,16 +81,28 @@ const TemplateGallery = () => {
                 </p>
               </div>
 
-              <Button asChild={hasData} disabled={!hasData} size="sm" className="gap-1.5">
-                {hasData ? (
-                  <Link to={`/templates/${template.id}`}>
-                    이 템플릿 사용
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                ) : (
-                  <span>데이터 업로드 필요</span>
-                )}
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  title="이 템플릿에 맞는 컬럼과 샘플 30행이 들어 있는 엑셀"
+                  onClick={() => downloadSampleExcel(template)}
+                >
+                  <FileDown className="h-3.5 w-3.5" />
+                  샘플 엑셀
+                </Button>
+                <Button asChild={hasData} disabled={!hasData} size="sm" className="flex-1 gap-1.5">
+                  {hasData ? (
+                    <Link to={`/templates/${template.id}`}>
+                      이 템플릿 사용
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  ) : (
+                    <span>데이터 업로드 필요</span>
+                  )}
+                </Button>
+              </div>
             </div>
           );
         })}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { data, Link, useNavigate, useOutletContext } from "react-router";
-import { ArrowLeft, Check, Sparkles, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Check, FileDown, Sparkles, TriangleAlert } from "lucide-react";
 import { Button } from "~/common/components/ui/button";
 import {
   Select,
@@ -15,6 +15,7 @@ import type { TableData } from "~/root";
 import type { Route } from "./+types/template-mapping";
 import { getTemplate } from "../data/templates";
 import TemplatePreview from "../components/template-preview";
+import { downloadSampleExcel } from "../utils/sampleExcel";
 import { autoMap, autoMapColumns, isMappingComplete, roleAcceptsColumn } from "../utils/autoMap";
 import { isItemResolvable } from "../utils/instantiate";
 import type { TemplateSelection } from "../types";
@@ -104,10 +105,22 @@ const TemplateMappingPage = ({ loaderData }: Route.ComponentProps) => {
             <p className="text-sm text-muted-foreground">템플릿의 각 항목에 사용할 데이터 컬럼을 연결하세요.</p>
           </div>
         </div>
-        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setMapping(autoMap(template, dataTables))}>
-          <Sparkles className="h-3.5 w-3.5" />
-          자동 매핑
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-1.5"
+            title="이 템플릿이 기대하는 컬럼 형식의 샘플 엑셀"
+            onClick={() => downloadSampleExcel(template)}
+          >
+            <FileDown className="h-3.5 w-3.5" />
+            샘플 엑셀
+          </Button>
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setMapping(autoMap(template, dataTables))}>
+            <Sparkles className="h-3.5 w-3.5" />
+            자동 매핑
+          </Button>
+        </div>
       </div>
 
       <div className="grid min-h-0 grid-cols-1 gap-4 lg:grid-cols-[1fr_460px]">

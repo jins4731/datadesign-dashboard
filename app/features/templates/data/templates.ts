@@ -28,13 +28,13 @@ const regionRole: TemplateRole = {
 
 const periodRole: TemplateRole = {
   key: 'period',
-  label: '기간',
+  label: '날짜',
   type: 'string',
   required: false,
-  description: '날짜 컬럼(주문일 등)이면 월 단위로 묶어 표시, 텍스트 기간(예: 2025-01)도 가능',
+  description: '주문일·거래일 등 날짜 (월 단위로 묶어 표시). 텍스트 기간(예: 2025-01)도 가능',
   hints: ['월', '기간', '일자', '날짜', '연도', '분기', '주문일', '거래일', '판매일', '결제일', '일시',
     'month', 'date', 'period', 'year', 'quarter'],
-  sample: { values: ['2025-01', '2025-02', '2025-03', '2025-04', '2025-05', '2025-06'], sequential: true },
+  sample: { dateRange: ['2025-01-01', '2025-06-30'] },
 };
 
 const amountRole: TemplateRole = {
