@@ -14,6 +14,8 @@ export const isEChartType = (type: ChartType): type is EChartType => (ECHART_TYP
 
 /** ECharts 라이브러리에 직접 전달되는 옵션 객체 */
 export interface EChartsOptions {
+  /** grid, animation 등 나머지 ECharts 옵션 */
+  [key: string]: unknown;
   dataset?: Dataset[];
   title: Title;
   tooltip?: Tooltip;

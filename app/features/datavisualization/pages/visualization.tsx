@@ -10,14 +10,14 @@ import ItemGroup from '../items/components/common/itemGroup';
 import type { SlotEditorContext } from "../items/components/common/slotEditor";
 import { loadSavedDashboard, type SavedChartsJson } from "../items/utils/savedDashboard";
 import { resolveItem, type ResolveResult } from "~/engine/resolve";
-import { Download, Save } from 'lucide-react';
+import { Download, Save, Settings2 } from 'lucide-react';
 import { Button } from "~/common/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "~/common/components/ui/dialog";
 import { Input } from "~/common/components/ui/input";
 import { useFetcher, useLoaderData, useLocation, useOutletContext } from "react-router";
 import type { TableData, TableNode } from "~/root";
 import { useLayoutItems } from "../items/hook/useLayoutItems";
-import type { ChartSettings } from "~/engine/types/chart-config.types";
+import { isEChartType, type ChartSettings } from "~/engine/types/chart-config.types";
 import { getTemplate } from "~/features/templates/data/templates";
 import { instantiateTemplate } from "~/features/templates/utils/instantiate";
 import type { TemplateSelection } from "~/features/templates/types";
@@ -135,6 +135,13 @@ const Visualization = () => {
     return <ItemComponent id={id} settings={settings} resolved={resolved} openOption={setDialogState} />;
   };
 
+  /** 항목 제목: 패널 머리글(탭 이름)과 아이템 설정(options.title.text)을 함께 바꿈 */
+  const setItemTitle = (id: string, text: string) => {
+    const settings = chartConfigs[id];
+    if (!settings?.options) return;
+    updateItemConfigBatch(id, { options: { ...settings.options, title: { ...settings.options.title, text } } });
+  };
+
   const onAction = (action: Action | undefined) => {
     if (!action) return;
     if (action.type === Actions.DELETE_TAB) {
@@ -142,32 +149,71 @@ const Visualization = () => {
       if (itemId) removeItem(itemId);
       return undefined;
     }
+    // 머리글 더블클릭으로 이름을 바꾸면 아이템 설정의 제목도 맞춤 (PNG 내보내기·저장에 사용)
+    if (action.type === Actions.RENAME_TAB) {
+      setItemTitle(action.data.node, action.data.text);
+    }
     return action;
   };
 
+  /** 패널 머리글 오른쪽 버튼: 설정, (차트만) PNG 저장. 최대화 버튼은 flexlayout 기본 버튼 */
   const onRenderTabSet = (node: TabSetNode | BorderNode, renderValues: ITabSetRenderValues) => {
     const selectedNode = node.getSelectedNode() as any;
     if (!selectedNode) return;
 
     const id = selectedNode.getId();
+    const settings = chartConfigs[id];
 
+    // 차트 제목은 화면에서는 머리글에만 보이므로, 이미지로 저장할 때만 차트 안에 제목을 잠깐 표시
     const onDownload = () => {
       const chart = registry?.get(id);
       if (!chart) return;
-      chart.resize();
+      const name = selectedNode.getName?.() ?? id;
+      const grid = (chart.getOption() as any)?.grid?.[0];
+      const prevTop = grid?.top;
+      chart.setOption({
+        animation: false,
+        title: { show: true, text: name, left: 4, top: 0, textStyle: { fontSize: 15, fontWeight: 600, color: "#18181b" } },
+        grid: { top: (Number(prevTop) || 16) + 32 },
+      });
       const dataUrl = chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: "#ffffff" });
+      chart.setOption({ animation: true, title: { show: false }, grid: { top: prevTop } });
       if (!dataUrl) return;
       const a = document.createElement("a");
       a.href = dataUrl;
-      a.download = `${id}.png`;
+      a.download = `${name}.png`;
       a.click();
     };
 
+    const iconButton = "inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
     renderValues.buttons.push(
-      <Button key="download" variant="default" size="icon" className="h-7 w-7" onClick={onDownload}>
-        <Download className="h-4 w-4" />
-      </Button>
+      <button
+        key="settings"
+        type="button"
+        title="항목 설정"
+        aria-label="항목 설정"
+        className={iconButton}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={() => setDialogState({ id, componentType: "series" })}
+      >
+        <Settings2 className="h-4 w-4" />
+      </button>,
     );
+    if (settings && isEChartType(settings.type)) {
+      renderValues.buttons.push(
+        <button
+          key="download"
+          type="button"
+          title="이미지(PNG)로 저장"
+          aria-label="이미지(PNG)로 저장"
+          className={iconButton}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={onDownload}
+        >
+          <Download className="h-4 w-4" />
+        </button>,
+      );
+    }
   };
 
   const handleSave = () => {
@@ -189,27 +235,36 @@ const Visualization = () => {
   };
 
   return (
-    <div className="flex h-full flex-col gap-4 bg-muted/30">
-      <div className="shrink-0 flex items-center justify-between rounded-xl border bg-background px-4 py-2.5 shadow-sm">
+    <div className="flex h-full flex-col gap-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-1 pt-1">
         <ItemGroup tables={tables} selectTable={selectTable} addItem={(type) => addItem(type, selectedTable)} />
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 gap-1.5 text-xs"
-          onClick={() => setShowSaveDialog(true)}
-        >
-          <Save className="h-3.5 w-3.5" />
-          저장
+        <Button size="sm" className="h-9 gap-1.5" onClick={() => setShowSaveDialog(true)}>
+          <Save className="h-4 w-4" />
+          대시보드 저장
         </Button>
       </div>
 
-      <div className="flex-1 rounded-xl border bg-background shadow-sm overflow-hidden">
-        <Layout
-          model={model}
-          factory={factory}
-          onRenderTabSet={onRenderTabSet}
-          onAction={onAction}
-        />
+      {/* 패널 캔버스: 화면이 낮아도 차트가 눌리지 않도록 최소 높이를 두고 스크롤 */}
+      <div className="dashboard-canvas relative min-h-0 flex-1 overflow-auto rounded-xl bg-muted/50">
+        <div className="relative h-full min-h-[860px] min-w-[720px]">
+          <Layout
+            model={model}
+            factory={factory}
+            onRenderTabSet={onRenderTabSet}
+            onAction={onAction}
+          />
+          {Object.keys(chartConfigs).length === 0 && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 text-center">
+              <div className="max-w-sm space-y-2">
+                <p className="text-base font-semibold">아직 항목이 없습니다</p>
+                <p className="text-sm text-muted-foreground">
+                  위의 <strong className="font-medium text-foreground">항목 추가</strong>에서 차트·KPI·표를 고르거나,
+                  템플릿으로 시작하면 한 번에 구성됩니다.
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* 차트 옵션 다이얼로그 */}
@@ -222,7 +277,14 @@ const Visualization = () => {
               activeOption={dialogState}
               settings={chartConfigs[dialogState.id]}
               context={getSlotContext(chartConfigs[dialogState.id])}
-              onApply={(next) => updateItemConfigBatch(dialogState.id, next)}
+              onApply={(next) => {
+                updateItemConfigBatch(dialogState.id, next);
+                // 설정 창에서 제목을 바꾸면 패널 머리글(탭 이름)도 함께 변경
+                const text = next.options?.title?.text;
+                if (text && text !== chartConfigs[dialogState.id]?.options?.title?.text) {
+                  model.doAction(Actions.renameTab(dialogState.id, text));
+                }
+              }}
             />
           )}
         </DialogContent>

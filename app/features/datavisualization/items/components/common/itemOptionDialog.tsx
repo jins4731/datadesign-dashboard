@@ -7,7 +7,6 @@ import type { ActiveOption } from "~/features/datavisualization/pages/visualizat
 import { CHART_OPTION_SUPPORT } from "~/engine/default/echart-options.defaults";
 import XAxisDialog from "./xAxisDialog";
 import YAxisDialog from "./yAxisDialog";
-import TitleDialog from "./titleDialog";
 import DataDialog from "./dataDialog";
 import type { SlotEditorContext } from "./slotEditor";
 
@@ -28,7 +27,6 @@ export interface OptionDialogProps {
 const DIALOGS: Record<string, React.FC<OptionDialogProps>> = {
   xAxis: XAxisDialog,
   yAxis: YAxisDialog,
-  title: TitleDialog,
   series: DataDialog,
 };
 
@@ -61,8 +59,8 @@ const ItemOptionDialog = ({
   return (
     <>
       <DialogHeader className="space-y-1">
-        <DialogTitle className="text-lg font-semibold">옵션 설정</DialogTitle>
-        <p className="text-sm text-muted-foreground">차트의 세부 옵션을 조정하세요</p>
+        <DialogTitle className="text-lg font-semibold">항목 설정</DialogTitle>
+        <p className="text-sm text-muted-foreground">제목과 사용할 데이터를 고르세요</p>
       </DialogHeader>
 
       <div className="mt-4 max-h-[60vh] overflow-y-auto rounded-lg border bg-muted/30 p-4">

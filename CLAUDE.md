@@ -64,11 +64,15 @@ React 19 + React Router v7 framework mode (SSR 활성화, `vercelPreset`, Vercel
 - **날짜 묶기**: dimension에 연결된 컬럼의 타입이 `date`일 때만 `SlotValue.grain`(기본 `month`)을 적용합니다. `utils/dateGrain.ts`의 `bucketDate`가 `2025-01-15`/`2025-W03`(ISO 주차)/`2025-01`/`2025-Q1`/`2025`로 바꾸며, 이 라벨은 문자열 정렬이 곧 시간 순서입니다. 날짜가 빈 행은 날짜 차트에서 제외됩니다.
 - 아이템 종류: `ChartType = EChartType('bar'|'line'|'scatter'|'pie') | WidgetType('kpi'|'table'|'progress')`. ECharts 차트는 `runEngine`(EChartType만 받음)으로, 위젯은 `engine/widgets.ts`의 순수 함수(`computeKpi`/`computeTable`/`computeProgress`, 같은 `groupBy`→`aggregate` 사용)로 계산하므로 같은 데이터면 차트와 위젯의 숫자가 일치합니다.
 - 새 아이템 타입 추가 시: `ChartType` 확장 → `ITEM_SPECS`에 슬롯(필요하면 `params`) 선언 → `createDefaultOptions` 기본값 → ECharts면 `engine/charts` 빌더 + `buildEChartsOptions` 연결, 위젯이면 `engine/widgets.ts` 계산 함수 + `items/components/widgets/`에 컴포넌트(`WidgetFrame` 사용, `compact` 지원) → `items/components/itemRegistry.ts`의 `ITEM_COMPONENTS`에 등록 → `ItemGroup` 버튼과 `CHART_OPTION_SUPPORT`. 슬롯 편집 UI(`slotEditor.tsx`, `dataDialog.tsx`의 params 입력)와 템플릿 매핑·미리보기는 정의를 보고 자동으로 따라옵니다.
-- 위젯은 ECharts 클릭 이벤트가 없으므로 `WidgetFrame`의 제목 클릭(title)과 데이터 설정 버튼(series)으로 옵션 다이얼로그를 엽니다.
+- 위젯은 ECharts 클릭 이벤트가 없으므로 패널 머리글의 ⚙ 버튼으로 항목 설정 창을 엽니다 (`WidgetFrame`은 본문·미연결 안내만 담당).
 
 ### 대시보드 (`features/datavisualization`)
 - `useLayoutItems`는 함께 동기화되어야 하는 세 상태를 관리합니다: flexlayout `Model`, `chartConfigs: Record<itemId, ChartSettings>`, `mapping: DataMapping`. 아이템 id는 `item-<type>-<n>`이며 탭의 `component`가 차트 타입입니다.
-- `visualization.tsx`가 `resolveItem` 결과를 `useMemo`로 계산해 `ITEM_COMPONENTS[type]`(차트는 공통 `ChartItem`, 위젯은 KPI/표/목표 진행 컴포넌트)에 넘깁니다. 차트 클릭(xAxis/yAxis/title/series) → `ItemOptionDialog` → 축·제목 다이얼로그 또는 `DataDialog`(`SlotEditor`)에서 슬롯과 표현 옵션을 수정 → `updateItemConfigBatch`.
+- `visualization.tsx`가 `resolveItem` 결과를 `useMemo`로 계산해 `ITEM_COMPONENTS[type]`(차트는 공통 `ChartItem`, 위젯은 KPI/표/목표 진행 컴포넌트)에 넘깁니다.
+- **항목 제목은 패널 머리글(flexlayout 탭 이름) 하나뿐입니다.** ECharts 제목은 `show: false`(PNG 저장 때만 잠깐 표시), 위젯도 대시보드에서는 제목을 그리지 않습니다(템플릿 미리보기 `compact`에서만 표시). 제목을 바꾸는 경로는 두 가지이며 서로 맞춥니다: 머리글 더블클릭(`Actions.RENAME_TAB` → `options.title.text` 갱신), 항목 설정 창의 제목 입력(→ `Actions.renameTab`).
+- 패널 머리글 버튼(`onRenderTabSet`): ⚙ 항목 설정(`componentType: 'series'` → `DataDialog`: 제목 + 슬롯 + params), ⬇ PNG(차트만), 최대화. 차트의 X·Y축 클릭으로 축 다이얼로그도 열립니다.
+- 차트 공통 스타일은 `engine/charts/chartStyle.ts`(글꼴, 회색 잉크, 툴팁). 범례는 시리즈 2개 이상일 때만, Y축 이름은 축 위쪽에 가로로, X축 이름은 표시하지 않음, 값 축 숫자는 `formatCompact`(만·억). 숫자 형식은 `engine/utils/format.ts` 한 곳에서 차트·위젯이 공유합니다.
+- 대시보드 캔버스는 최소 높이(860px)를 두고 스크롤합니다. 패널 간격·최소 크기는 `useLayoutItems`의 `withDashboardGlobals`, 패널 모양은 `visualization.css`의 `.dashboard-canvas` 규칙입니다.
 - 테마는 라이트가 기본입니다 (`<html>`에 `dark` 클래스 없음, flexlayout `light.css`, ECharts 기본 테마). `app.css`의 `.dark` 변수는 나중의 테마 토글을 위해 남겨 두었습니다. 차트 글자색은 `DEFAULT_TEXT_STYLE`/`DEFAULT_NAME_TEXT_STYLE`, 범주형 색은 `DEFAULT_COLORS`(브랜드 바이올렛 1번, 색각 이상 구분까지 검증한 순서 — 순서를 바꾸면 다시 검증)입니다. 다크 시절 저장된 기본 글자색 `#eeeeee`는 `loadSavedDashboard`가 불러올 때 현재 기본값으로 바꿉니다.
 - ECharts는 SSR에서 렌더하지 않습니다 (`echarts-for-react` default import가 서버에서는 모듈 객체로 들어와 오류). 새 화면에서 차트를 쓸 때는 마운트 후에만 렌더하세요 (`template-preview.tsx` 참고).
 - 저장: 페이지 `action`이 `dashboards` 테이블에 `layoutJson = model.toJson()`, `chartsJson = { version: 2, chartConfigs, mapping, dataTables, templateId }`를 저장합니다 — 원본 데이터셋이 `chartsJson`에 포함됩니다. `/visualization?dashboardId=…`는 `items/utils/savedDashboard.ts`의 `loadSavedDashboard`로 복원하며, 버전이 없는 v1 저장본(아이템마다 `dataMapping` 컬럼 목록)은 `{ column }` 참조로 자동 변환합니다. `saveDashboard`는 항상 insert만 합니다 (아직 update 경로 없음).

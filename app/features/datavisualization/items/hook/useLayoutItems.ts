@@ -3,6 +3,7 @@ import { useState } from "react";
 import { type ChartSettings, type ChartType } from "~/engine/types/chart-config.types";
 import { EMPTY_MAPPING, sheetSourceKey, type DataMapping } from "~/engine/types/binding.types";
 import { createChartSettings, createDefaultBind } from "~/engine/resolve";
+import { ITEM_SPECS } from "~/engine/items/specs";
 import type { TableNode } from "~/root";
 import { getNextIndexFromLayout } from "../utils/layoutJson";
 
@@ -21,6 +22,21 @@ const EMPTY_MODEL: IJsonModel = {
 };
 
 /**
+ * 대시보드 패널 공통 설정: 패널 사이 간격, 최소 크기(너무 작게 줄여 차트가 깨지지 않도록), 머리글 더블클릭 이름 변경.
+ * 저장된 레이아웃·템플릿 레이아웃 모두 불러올 때 덮어씀
+ */
+const withDashboardGlobals = (json: IJsonModel): IJsonModel => ({
+  ...json,
+  global: {
+    ...json.global,
+    splitterSize: 12,
+    tabSetMinWidth: 220,
+    tabSetMinHeight: 150,
+    tabEnableRename: true,
+  },
+});
+
+/**
  * 대시보드 상태: flexlayout Model + 아이템 설정(슬롯) + 매핑(역할 ↔ 실제 시트/컬럼).
  * 세 가지는 서로 동기화되어야 하므로 한 훅에서 관리합니다.
  */
@@ -29,7 +45,7 @@ export function useLayoutItems(initial?: DashboardInitial) {
     initial?.chartConfigs ?? {}
   );
   const [model, setModel] = useState<Model>(() =>
-    Model.fromJson(initial?.layoutJson ?? EMPTY_MODEL)
+    Model.fromJson(withDashboardGlobals(initial?.layoutJson ?? EMPTY_MODEL))
   );
   const [mapping, setMapping] = useState<DataMapping>(initial?.mapping ?? EMPTY_MAPPING);
 
@@ -53,20 +69,24 @@ export function useLayoutItems(initial?: DashboardInitial) {
     const next = getNextIndexFromLayout(layout, type);
     const id = `item-${type}-${next}`;
 
+    // 패널 머리글과 아이템 제목을 같은 이름으로 (예: "막대 차트 1")
+    const name = `${ITEM_SPECS[type].label} ${next}`;
     layout.children = layout.children ?? [];
     layout.children.push({
       type: "tabset",
       weight: 50,
-      children: [{ type: "tab", id, name: `${type.toUpperCase()} Chart ${next}`, component: type }],
+      children: [{ type: "tab", id, name, component: type }],
     });
 
     const source = ensureSheetSource(table);
-    setModel(Model.fromJson({ ...json, layout }));
-    setChartConfigs((prev) => ({ ...prev, [id]: createChartSettings(type, source, createDefaultBind(type, table)) }));
+    const settings = createChartSettings(type, source, createDefaultBind(type, table));
+    if (settings.options) settings.options.title = { ...settings.options.title, text: name };
+    setModel(Model.fromJson(withDashboardGlobals({ ...json, layout })));
+    setChartConfigs((prev) => ({ ...prev, [id]: settings }));
   };
 
   const removeItem = (id: string) => {
-    const newModel = Model.fromJson(model.toJson());
+    const newModel = Model.fromJson(withDashboardGlobals(model.toJson()));
     newModel.doAction(Actions.deleteTab(id));
     setModel(newModel);
     setChartConfigs((prev) => {

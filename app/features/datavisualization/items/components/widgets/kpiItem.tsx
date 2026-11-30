@@ -36,7 +36,7 @@ const KpiItem = (props: ItemProps) => {
       {kpi && (
         <div className="flex h-full flex-col justify-between gap-1 overflow-hidden">
           <div>
-            <div className={`font-bold tabular-nums tracking-tight ${compact ? "text-base" : "text-2xl xl:text-3xl"}`}>
+            <div className={`font-bold tabular-nums tracking-tight ${compact ? "text-base" : "text-3xl"}`}>
               {compact ? formatCompact(kpi.value) : formatNumber(kpi.value)}
             </div>
             {!compact && <div className="text-xs text-muted-foreground">{kpi.label} · 전체 기간</div>}
