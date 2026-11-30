@@ -8,6 +8,7 @@ import { isEChartType, type EChartType } from "~/engine/types/chart-config.types
 import type { TableData } from "~/root";
 import { ITEM_COMPONENTS } from "~/features/datavisualization/items/components/itemRegistry";
 import { formatCompact } from "~/features/datavisualization/items/utils/format";
+import { cn } from "~/lib/utils";
 import type { DashboardTemplate, LayoutSpec, TemplateParamValues } from "../types";
 import { templateItemSettings } from "../utils/instantiate";
 import { buildSampleDataset } from "../utils/sampleData";
@@ -92,7 +93,7 @@ const TemplatePreview = ({
       );
     }
     return mounted ? (
-      <ReactEcharts option={option} theme="dark" style={{ height: "100%", width: "100%" }} />
+      <ReactEcharts option={option} style={{ height: "100%", width: "100%" }} />
     ) : (
       <div className="h-full w-full animate-pulse bg-muted/30" />
     );
@@ -122,7 +123,7 @@ const TemplatePreview = ({
 
   // 루트는 가로 배치, 그 아래 그룹부터 세로 ↔ 가로가 번갈아 바뀜 (flexlayout row 규칙과 동일)
   return (
-    <div className={`flex flex-row gap-1 rounded-lg border bg-background p-1 ${className}`}>
+    <div className={cn("flex flex-row gap-1 rounded-lg border bg-background p-1", className)}>
       {template.layout.map((spec, i) => renderNode(spec, true, i))}
     </div>
   );

@@ -40,7 +40,7 @@ const ProgressItem = (props: ItemProps) => {
               </div>
               <div className={`w-full overflow-hidden rounded-full bg-muted ${compact ? "h-1.5" : "h-3"}`}>
                 <div
-                  className={`h-full rounded-full transition-[width] ${progress.ratio >= 1 ? "bg-emerald-500" : "bg-violet-500"}`}
+                  className={`h-full rounded-full transition-[width] ${progress.ratio >= 1 ? "bg-emerald-500" : "bg-primary"}`}
                   style={{ width: `${Math.min(progress.ratio, 1) * 100}%` }}
                 />
               </div>

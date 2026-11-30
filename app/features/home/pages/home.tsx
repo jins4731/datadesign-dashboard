@@ -1,20 +1,16 @@
 import { useLoaderData } from "react-router";
 import { Welcome } from "../components/welcome";
-import { getOptionalUser } from "~/server/auth.server";
+import { requireUser } from "~/server/auth.server";
 import { listDashboards } from "~/server/dashboard.server";
 import type { Route } from "./+types/home";
 
 export function meta({}: Route.MetaArgs) {
-  return [
-    { title: "Excel to BI Dashboard" },
-    { name: "description", content: "엑셀 업로드만 으로 바로 대시보드를 만들어보세요." },
-  ];
+  return [{ title: "홈 · Sheetboard" }];
 }
 
+/** 앱 홈 (/app). 레이아웃에서도 로그인을 확인하지만, 로더는 병렬로 실행되므로 여기서도 사용자 id 를 얻어 둠 */
 export async function loader({ request }: Route.LoaderArgs) {
-  const { user } = await getOptionalUser(request);
-  if (!user) return { savedDashboards: [] };
-
+  const { user } = await requireUser(request);
   const savedDashboards = await listDashboards(user.id);
   return { savedDashboards };
 }

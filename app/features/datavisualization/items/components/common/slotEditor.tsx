@@ -107,7 +107,7 @@ const SlotEditor = ({
             <div className="flex items-center justify-between">
               <Label className="font-semibold">
                 {slot.label}
-                {slot.required && <span className="ml-1 text-[10px] text-violet-400">필수</span>}
+                {slot.required && <span className="ml-1 text-[10px] text-primary">필수</span>}
               </Label>
               {slot.multiple && (
                 <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 text-xs" onClick={addRow}>

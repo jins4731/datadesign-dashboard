@@ -4,17 +4,28 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif,
-    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  /* Pretendard: 한글·라틴 모두 포함 (root.tsx 에서 CDN 으로 불러옴). 로드 전·실패 시 시스템 글꼴 */
+  --font-sans: "Pretendard Variable", Pretendard, ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    "Apple SD Gothic Neo", "Malgun Gothic", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
 }
 
+/* 랜딩 페이지 메뉴의 #섹션 이동을 부드럽게 (움직임 줄이기 설정을 켠 사용자는 제외) */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* 기본은 라이트 테마. 다크 변수(.dark)는 남겨 두어 나중에 테마 토글을 붙일 수 있게 함.
+   OS 가 다크 모드여도 입력칸·스크롤바 같은 기본 컨트롤이 어둡게 나오지 않도록 color-scheme 을 테마 클래스에 맞춤 */
 html,
 body {
   @apply bg-white dark:bg-gray-950;
+  color-scheme: light;
+}
 
-  @media (prefers-color-scheme: dark) {
-    color-scheme: dark;
-  }
+.dark {
+  color-scheme: dark;
 }
 
 @theme inline {

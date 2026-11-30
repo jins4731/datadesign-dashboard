@@ -9,17 +9,17 @@ import type { TableData, TableNode } from "~/root"
 // Menu items.
 const items = [
   {
-    title: "Home",
-    url: "/",
+    title: "홈",
+    url: "/app",
     icon: Home,
   },
   {
-    title: "File Upload",
+    title: "파일 업로드",
     url: "/fileupload",
     icon: Upload,
   },
   {
-    title: "Templates",
+    title: "템플릿",
     url: "/templates",
     icon: LayoutTemplate,
   },
@@ -29,7 +29,7 @@ const items = [
   //   icon: Workflow,
   // },
   {
-    title: "Data Visualization",
+    title: "대시보드",
     url: "/visualization",
     icon: BarChart,
   },
