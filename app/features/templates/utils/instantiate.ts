@@ -1,4 +1,5 @@
 import { createDefaultOptions, resolveItem } from "~/engine/resolve";
+import { ITEM_SPECS } from "~/engine/items/specs";
 import { isRoleRef, type DataMapping } from "~/engine/types/binding.types";
 import type { ChartSettings } from "~/engine/types/chart-config.types";
 import type { TableData } from "~/root";
@@ -24,11 +25,15 @@ export function templateItemSettings(template: DashboardTemplate, item: Template
   if (options.xAxis) options.xAxis = { ...options.xAxis, name: roleLabels(template, item, 'x') };
   if (options.yAxis) options.yAxis = { ...options.yAxis, name: roleLabels(template, item, 'values') };
 
+  const paramSpecs = ITEM_SPECS[item.type].params;
   return {
     type: item.type,
     source: item.source,
     bind: structuredClone(item.bind),
     options,
+    ...(paramSpecs
+      ? { params: Object.fromEntries(paramSpecs.map((p) => [p.key, item.params?.[p.key] ?? null])) }
+      : {}),
   };
 }
 

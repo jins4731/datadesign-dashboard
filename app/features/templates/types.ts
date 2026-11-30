@@ -45,6 +45,8 @@ export interface TemplateItem {
   source: string;
   /** 슬롯 key(ITEM_SPECS) → 역할 참조 */
   bind: ItemBind;
+  /** 직접 입력 값의 기본값 (ITEM_SPECS[type].params, 예: 목표값). 대시보드에서 수정 가능 */
+  params?: Record<string, number>;
 }
 
 /**

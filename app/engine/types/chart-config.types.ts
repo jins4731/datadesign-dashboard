@@ -2,7 +2,15 @@ import type { DimensionField, FilterRule, MeasureField } from "./aggregation.typ
 import type { ItemBind } from "./binding.types";
 import type { Dataset, Legend, PieSeries, Series, Title, Tooltip, Xaxis, Yaxis } from "./echart-options.types";
 
-export type ChartType = 'bar' | 'line' | 'scatter' | 'pie';
+/** ECharts 로 그리는 차트 */
+export type EChartType = 'bar' | 'line' | 'scatter' | 'pie';
+/** ECharts 가 아닌 React 로 직접 그리는 아이템 */
+export type WidgetType = 'kpi' | 'table' | 'progress';
+/** 대시보드 아이템 종류 */
+export type ChartType = EChartType | WidgetType;
+
+export const ECHART_TYPES: EChartType[] = ['bar', 'line', 'scatter', 'pie'];
+export const isEChartType = (type: ChartType): type is EChartType => (ECHART_TYPES as string[]).includes(type);
 
 /** ECharts 라이브러리에 직접 전달되는 옵션 객체 */
 export interface EChartsOptions {
@@ -29,7 +37,10 @@ export interface ChartSettings {
   source: string;
   /** 슬롯 key → 값 (ITEM_SPECS[type].slots 기준) */
   bind: ItemBind;
+  /** 엑셀 컬럼이 아니라 사용자가 직접 입력하는 값 (ITEM_SPECS[type].params 기준, 예: 목표값) */
+  params?: Record<string, number | null>;
   filters?: FilterRule[];
+  /** 제목 등 표현 옵션. ECharts 가 아닌 아이템은 title 만 사용 */
   options?: EChartsOptions;
 }
 

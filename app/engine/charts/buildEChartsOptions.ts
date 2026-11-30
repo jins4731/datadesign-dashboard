@@ -1,10 +1,10 @@
 import type { AggregatedRow } from "../types/aggregation.types";
-import type { ChartType, EChartsOptions, ResolvedChartConfig } from "../types/chart-config.types";
+import type { EChartType, EChartsOptions, ResolvedChartConfig } from "../types/chart-config.types";
 import { buildAxisChart } from "./axisChart";
 import { buildPieChart } from "./pieChart";
 
 export function buildEChartsOptions(
-  type: ChartType,
+  type: EChartType,
   aggregated: AggregatedRow[],
   config: ResolvedChartConfig
 ): EChartsOptions {

@@ -47,7 +47,7 @@ React 19 + React Router v7 framework mode (SSR 활성화, `vercelPreset`, Vercel
 ### 차트 엔진 (`app/engine`) — 슬롯 · 역할 · 매핑
 아이템 설정은 실제 컬럼명을 직접 들고 있지 않습니다. 네 층으로 분리되어 있고, **그릴 때마다** 실제 컬럼으로 해석합니다(late binding):
 
-1. **아이템 슬롯** (`engine/items/specs.ts`의 `ITEM_SPECS`): 아이템 종류별 입력 칸. 예) bar/line/scatter = `x`(dimension) + `values`(measure, 복수), pie = `category` + `value`. dimension은 모든 타입, measure는 `number` 컬럼만 허용(`acceptsType`).
+1. **아이템 슬롯** (`engine/items/specs.ts`의 `ITEM_SPECS`): 아이템 종류별 입력 칸. 예) bar/line/scatter = `x`(dimension) + `values`(measure, 복수), pie = `category` + `value`, kpi = `value` + `date`(선택), table = `rows`(복수) + `values`(복수), progress = `actual`. dimension은 모든 타입, measure는 `number`, date는 `date` 컬럼만 허용(`acceptsType`). 엑셀 컬럼이 아닌 직접 입력 값(목표값 등)은 `ItemSpec.params`로 선언하고 `ChartSettings.params`에 저장합니다.
 2. **아이템 설정** `ChartSettings = { type, source, bind, options }` (`types/chart-config.types.ts`). `bind`는 슬롯 key → `SlotValue[]`이고, `SlotValue.ref`는 `{ role }`(템플릿 역할) 또는 `{ column }`(실제 컬럼명)입니다. `agg`/`color`/`digits`/`grain`도 여기에 둡니다 (`types/binding.types.ts`).
 3. **매핑** `DataMapping = { sources: Record<sourceKey, { tableId, columns: Record<roleKey, columnName> }> }`. 템플릿 없이 추가한 아이템은 `sheet:<tableId>` 소스를 쓰고 `{ column }` 참조만 사용합니다.
 4. **해석** `resolveItem(settings, mapping, dataTables)` (`engine/resolve.ts`) → `{ ok, data, config: ResolvedChartConfig }` 또는 `{ ok: false, reason, missingSlots }`. 필수 슬롯이 비면 차트 대신 "데이터 연결 필요" 안내가 표시됩니다.
@@ -56,11 +56,13 @@ React 19 + React Router v7 framework mode (SSR 활성화, `vercelPreset`, Vercel
 - 집계 결과 행의 키는 `label ?? field`입니다. 빌더도 같은 키로 읽어야 합니다. 같은 컬럼을 다른 집계로 두 번 쓰면 `resolveItem`이 라벨을 `컬럼 (agg)`로 구분합니다.
 - `aggregate`는 빈 값(`null`, `''`)을 0이 아니라 "값 없음"으로 보고 sum/avg/min/max에서 제외합니다. `count`는 행 수입니다.
 - **날짜 묶기**: dimension에 연결된 컬럼의 타입이 `date`일 때만 `SlotValue.grain`(기본 `month`)을 적용합니다. `utils/dateGrain.ts`의 `bucketDate`가 `2025-01-15`/`2025-W03`(ISO 주차)/`2025-01`/`2025-Q1`/`2025`로 바꾸며, 이 라벨은 문자열 정렬이 곧 시간 순서입니다. 날짜가 빈 행은 날짜 차트에서 제외됩니다.
-- 새 아이템 타입 추가 시: `ChartType` 확장 → `ITEM_SPECS`에 슬롯 선언 → `engine/charts`에 빌더와 기본 옵션(`createDefaultOptions`) 추가 → `buildEChartsOptions`에 연결 → 렌더 컴포넌트(현재는 공통 `chartItem.tsx`) → `ItemGroup` 버튼과 `CHART_OPTION_SUPPORT`. 슬롯 편집 UI(`slotEditor.tsx`)와 템플릿 매핑·미리보기는 슬롯 정의를 보고 자동으로 따라옵니다.
+- 아이템 종류: `ChartType = EChartType('bar'|'line'|'scatter'|'pie') | WidgetType('kpi'|'table'|'progress')`. ECharts 차트는 `runEngine`(EChartType만 받음)으로, 위젯은 `engine/widgets.ts`의 순수 함수(`computeKpi`/`computeTable`/`computeProgress`, 같은 `groupBy`→`aggregate` 사용)로 계산하므로 같은 데이터면 차트와 위젯의 숫자가 일치합니다.
+- 새 아이템 타입 추가 시: `ChartType` 확장 → `ITEM_SPECS`에 슬롯(필요하면 `params`) 선언 → `createDefaultOptions` 기본값 → ECharts면 `engine/charts` 빌더 + `buildEChartsOptions` 연결, 위젯이면 `engine/widgets.ts` 계산 함수 + `items/components/widgets/`에 컴포넌트(`WidgetFrame` 사용, `compact` 지원) → `items/components/itemRegistry.ts`의 `ITEM_COMPONENTS`에 등록 → `ItemGroup` 버튼과 `CHART_OPTION_SUPPORT`. 슬롯 편집 UI(`slotEditor.tsx`, `dataDialog.tsx`의 params 입력)와 템플릿 매핑·미리보기는 정의를 보고 자동으로 따라옵니다.
+- 위젯은 ECharts 클릭 이벤트가 없으므로 `WidgetFrame`의 제목 클릭(title)과 데이터 설정 버튼(series)으로 옵션 다이얼로그를 엽니다.
 
 ### 대시보드 (`features/datavisualization`)
 - `useLayoutItems`는 함께 동기화되어야 하는 세 상태를 관리합니다: flexlayout `Model`, `chartConfigs: Record<itemId, ChartSettings>`, `mapping: DataMapping`. 아이템 id는 `item-<type>-<n>`이며 탭의 `component`가 차트 타입입니다.
-- `visualization.tsx`가 `resolveItem` 결과를 `useMemo`로 계산해 `ChartItem`(bar/line/scatter/pie 공통)에 넘깁니다. 차트 클릭(xAxis/yAxis/title/series) → `ItemOptionDialog` → 축·제목 다이얼로그 또는 `DataDialog`(`SlotEditor`)에서 슬롯과 표현 옵션을 수정 → `updateItemConfigBatch`.
+- `visualization.tsx`가 `resolveItem` 결과를 `useMemo`로 계산해 `ITEM_COMPONENTS[type]`(차트는 공통 `ChartItem`, 위젯은 KPI/표/목표 진행 컴포넌트)에 넘깁니다. 차트 클릭(xAxis/yAxis/title/series) → `ItemOptionDialog` → 축·제목 다이얼로그 또는 `DataDialog`(`SlotEditor`)에서 슬롯과 표현 옵션을 수정 → `updateItemConfigBatch`.
 - ECharts는 SSR에서 렌더하지 않습니다 (`echarts-for-react` default import가 서버에서는 모듈 객체로 들어와 오류). 새 화면에서 차트를 쓸 때는 마운트 후에만 렌더하세요 (`template-preview.tsx` 참고).
 - 저장: 페이지 `action`이 `dashboards` 테이블에 `layoutJson = model.toJson()`, `chartsJson = { version: 2, chartConfigs, mapping, dataTables, templateId }`를 저장합니다 — 원본 데이터셋이 `chartsJson`에 포함됩니다. `/visualization?dashboardId=…`는 `items/utils/savedDashboard.ts`의 `loadSavedDashboard`로 복원하며, 버전이 없는 v1 저장본(아이템마다 `dataMapping` 컬럼 목록)은 `{ column }` 참조로 자동 변환합니다. `saveDashboard`는 항상 insert만 합니다 (아직 update 경로 없음).
 

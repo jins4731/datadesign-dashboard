@@ -5,7 +5,7 @@ import type { Route } from "./+types/visualization";
 import { Action, Actions, BorderNode, Layout, TabSetNode, type ITabSetRenderValues } from 'flexlayout-react';
 import "flexlayout-react/style/dark.css";
 import "./visualization.css";
-import ChartItem from "../items/components/chartItem";
+import { ITEM_COMPONENTS } from "../items/components/itemRegistry";
 import ItemGroup from '../items/components/common/itemGroup';
 import type { SlotEditorContext } from "../items/components/common/slotEditor";
 import { loadSavedDashboard, type SavedChartsJson } from "../items/utils/savedDashboard";
@@ -131,7 +131,8 @@ const Visualization = () => {
     const resolved = resolvedItems[id];
     if (!settings || !resolved) return null;
 
-    return <ChartItem id={id} type={settings.type} resolved={resolved} openOption={setDialogState} />;
+    const ItemComponent = ITEM_COMPONENTS[settings.type];
+    return <ItemComponent id={id} settings={settings} resolved={resolved} openOption={setDialogState} />;
   };
 
   const onAction = (action: Action | undefined) => {

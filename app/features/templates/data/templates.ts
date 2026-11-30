@@ -58,6 +58,44 @@ const quantityRole: TemplateRole = {
 // ─── 템플릿 목록 ────────────────────────────────────────────────
 export const TEMPLATES: DashboardTemplate[] = [
   {
+    id: 'business-overview',
+    name: '비즈니스 개요',
+    description: '핵심 지표(KPI)와 목표 달성률, 월별 추이, 카테고리 요약 표를 한 화면에 보는 경영 대시보드',
+    category: '경영',
+    sources: [
+      {
+        key: 'sales',
+        label: '주문 데이터',
+        description: '주문 또는 거래 1건이 한 행인 시트',
+        hints: ['주문', '매출', '판매', '거래', 'sales', 'order'],
+        roles: [categoryRole, amountRole, quantityRole, { ...periodRole, description: '주문일·거래일. 연결하면 KPI 에 전월 대비 증감과 추이가 표시됩니다' }],
+      },
+    ],
+    items: [
+      { id: 'item-kpi-1', type: 'kpi', title: '총 매출', source: 'sales',
+        bind: { value: [r('amount', 'sum')], date: [{ ...r('period'), grain: 'month' }] } },
+      { id: 'item-kpi-2', type: 'kpi', title: '주문 건수', source: 'sales',
+        bind: { value: [r('amount', 'count')], date: [{ ...r('period'), grain: 'month' }] } },
+      { id: 'item-kpi-3', type: 'kpi', title: '평균 주문 금액', source: 'sales',
+        bind: { value: [r('amount', 'avg')], date: [{ ...r('period'), grain: 'month' }] } },
+      { id: 'item-progress-1', type: 'progress', title: '매출 목표 달성률', source: 'sales',
+        bind: { actual: [r('amount', 'sum')] }, params: { target: 5_000_000 } },
+      { id: 'item-line-1', type: 'line', title: '월별 매출 추이', source: 'sales',
+        bind: { x: [{ ...r('period'), grain: 'month' }], values: [r('amount', 'sum')] } },
+      { id: 'item-table-1', type: 'table', title: '카테고리별 매출 요약', source: 'sales',
+        bind: { rows: [r('category')], values: [r('amount', 'sum'), r('quantity', 'sum')] } },
+      { id: 'item-pie-1', type: 'pie', title: '카테고리 매출 비중', source: 'sales',
+        bind: { category: [r('category')], value: [r('amount', 'sum')] } },
+    ],
+    layout: [
+      { children: [
+        { weight: 30, children: ['item-kpi-1', 'item-kpi-2', 'item-kpi-3', 'item-progress-1'] },
+        { weight: 33, children: ['item-line-1'] },
+        { weight: 37, children: ['item-table-1', 'item-pie-1'] },
+      ] },
+    ],
+  },
+  {
     id: 'sales-summary',
     name: '매출 요약',
     description: '카테고리·지역·기간별 매출을 한눈에 보는 기본 매출 대시보드',
