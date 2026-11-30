@@ -23,7 +23,7 @@ export function useLayoutItems(initial?: {
     Model.fromJson(initial?.layoutJson ?? EMPTY_MODEL)
   );
 
-  const addItem = (type: ChartType) => {
+  const addItem = (type: ChartType, tableId?: string) => {
     const json = model.toJson();
     const layout = json.layout as any;
     const next = getNextIndexFromLayout(layout, type);
@@ -37,7 +37,7 @@ export function useLayoutItems(initial?: {
     });
 
     setModel(Model.fromJson({ ...json, layout }));
-    setChartConfigs((prev) => ({ ...prev, [id]: createChartSettings(type) }));
+    setChartConfigs((prev) => ({ ...prev, [id]: { ...createChartSettings(type), tableId } }));
   };
 
   const removeItem = (id: string) => {

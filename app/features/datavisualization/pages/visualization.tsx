@@ -15,16 +15,27 @@ import { Download, Save } from 'lucide-react';
 import { Button } from "~/common/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "~/common/components/ui/dialog";
 import { Input } from "~/common/components/ui/input";
-import { useFetcher, useLoaderData, useOutletContext } from "react-router";
+import { useFetcher, useLoaderData, useLocation, useOutletContext } from "react-router";
 import type { TableData, TableNode } from "~/root";
 import { useLayoutItems, type ChartConfigMap } from "../items/hook/useLayoutItems";
-import type { ChartType } from "~/engine/types/chart-config.types";
+import type { ChartSettings, ChartType } from "~/engine/types/chart-config.types";
+import { getTemplate } from "~/features/templates/data/templates";
+import { instantiateTemplate } from "~/features/templates/utils/instantiate";
+import type { TemplateSelection } from "~/features/templates/types";
 import ItemOptionDialog from "../items/components/common/itemOptionDialog";
 import { ChartRegistryContext } from "~/features/datavisualization/context/ChartRegistryContext";
 
 export type ActiveOption = {
   id: string;
   componentType: string;
+};
+
+/** dashboards.charts_json 에 저장되는 형태 */
+type SavedChartsJson = {
+  chartConfigs: ChartConfigMap;
+  dataTables: TableData[];
+  /** 템플릿으로 만든 대시보드의 템플릿 id 와 컬럼 매핑 (같은 양식 데이터로 갱신할 때 사용) */
+  template?: TemplateSelection;
 };
 
 export type getItemConfigFn = <T=any>(id: string, key?: string) => T | Record<string, any> | undefined;
@@ -62,29 +73,55 @@ const Visualization = () => {
   const { dataTables: contextDataTables } = useOutletContext<{ dataTables: TableData[] }>();
   const registry = useContext(ChartRegistryContext);
 
-  // 저장된 대시보드가 있으면 그 데이터를 사용, 없으면 업로드된 데이터 사용
-  const dataTables: TableData[] = dashboard
-    ? (dashboard.chartsJson as unknown as { dataTables: TableData[] }).dataTables
-    : contextDataTables;
+  const location = useLocation();
+  const savedCharts = dashboard?.chartsJson as unknown as SavedChartsJson | undefined;
 
-  const initial = dashboard ? {
-    layoutJson: dashboard.layoutJson as unknown as IJsonModel,
-    chartConfigs: (dashboard.chartsJson as unknown as { chartConfigs: ChartConfigMap }).chartConfigs,
-  } : undefined;
+  // 저장된 대시보드가 있으면 그 데이터를 사용, 없으면 업로드된 데이터 사용
+  const dataTables: TableData[] = savedCharts ? savedCharts.dataTables : contextDataTables;
+
+  // 템플릿 선택 화면에서 넘어온 경우 (저장된 대시보드가 우선)
+  const templateSelection: TemplateSelection | undefined = savedCharts
+    ? savedCharts.template
+    : (location.state as { template?: TemplateSelection } | null)?.template;
+  const template = getTemplate(templateSelection?.templateId);
+
+  // useLayoutItems 는 초기값을 마운트 시에만 사용하므로 한 번만 계산
+  const [initial] = useState(() => {
+    if (savedCharts) {
+      return {
+        layoutJson: dashboard!.layoutJson as unknown as IJsonModel,
+        chartConfigs: savedCharts.chartConfigs,
+      };
+    }
+    if (template && templateSelection) {
+      return instantiateTemplate(template, templateSelection.mapping, dataTables);
+    }
+    return undefined;
+  });
 
   const { model, chartConfigs, addItem, updateItemConfig, updateItemConfigBatch, removeItem, getItemConfig } = useLayoutItems(initial);
 
-  const [tables, setTables] = useState<TableNode[]>(
-    dataTables.map((dt, i) => ({ ...dt.table, isSelected: i === 0 }))
-  );
+  const [tables, setTables] = useState<TableNode[]>(() => {
+    const firstTemplateTable = templateSelection
+      ? Object.values(templateSelection.mapping).find((m) => m.tableId)?.tableId
+      : undefined;
+    const selectedId = firstTemplateTable ?? dataTables[0]?.table.id;
+    return dataTables.map((dt) => ({ ...dt.table, isSelected: dt.table.id === selectedId }));
+  });
   const [dialogState, setDialogState] = useState<ActiveOption | null>(null);
   const [showSaveDialog, setShowSaveDialog] = useState(false);
-  const [saveName, setSaveName] = useState('새 대시보드');
+  const [saveName, setSaveName] = useState(dashboard?.name ?? template?.name ?? '새 대시보드');
 
   const saveFetcher = useFetcher<typeof action>();
 
   const selectedTableId = tables.find((t) => t.isSelected)?.id;
   const selectedDataTable = dataTables.find((dt) => dt.table.id === selectedTableId);
+
+  // 아이템별 데이터셋. tableId 가 없는 기존 아이템은 선택된 테이블을 사용
+  const getItemDataTable = (config?: ChartSettings) =>
+    config?.tableId
+      ? dataTables.find((dt) => dt.table.id === config.tableId)
+      : selectedDataTable;
 
   const selectTable = (id: string) => {
     setTables((prev) => prev.map((t) => ({ ...t, isSelected: t.id === id })));
@@ -93,14 +130,14 @@ const Visualization = () => {
   const factory = (node: any) => {
     const id = node.getId();
     const component = node.getComponent();
-    const config = getItemConfig(id);
+    const config = getItemConfig(id) as ChartSettings;
     const ItemComponent = renderItem(component);
     if (!ItemComponent) return null;
 
     return (
       <ItemComponent
         id={id}
-        selectedDataTable={selectedDataTable}
+        selectedDataTable={getItemDataTable(config)}
         config={config}
         openOption={setDialogState}
       />
@@ -154,7 +191,7 @@ const Visualization = () => {
       {
         name: saveName,
         layoutJson: JSON.stringify(model.toJson()),
-        chartsJson: JSON.stringify({ chartConfigs, dataTables }),
+        chartsJson: JSON.stringify({ chartConfigs, dataTables, template: templateSelection } satisfies SavedChartsJson),
       },
       { method: 'post' }
     );
@@ -164,7 +201,7 @@ const Visualization = () => {
   return (
     <div className="flex h-full flex-col gap-4 bg-muted/30">
       <div className="shrink-0 flex items-center justify-between rounded-xl border bg-background px-4 py-2.5 shadow-sm">
-        <ItemGroup tables={tables} selectTable={selectTable} addItem={addItem} />
+        <ItemGroup tables={tables} selectTable={selectTable} addItem={(type) => addItem(type, selectedTableId)} />
         <Button
           variant="outline"
           size="sm"

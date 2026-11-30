@@ -21,6 +21,8 @@ export interface EChartsOptions {
 /** 사용자가 설정하는 차트 구성 (차트 종류, 컬럼 매핑, 필터 등) */
 export interface ChartSettings {
   type: ChartType;
+  /** 이 아이템이 사용하는 데이터셋(TableNode.id). 없으면 화면에서 선택된 테이블을 사용 */
+  tableId?: string;
   dataMapping: {
     dimensions: DimensionField[];
     measures: MeasureField[];
