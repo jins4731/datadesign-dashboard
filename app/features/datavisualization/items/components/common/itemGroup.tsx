@@ -54,9 +54,9 @@ const ItemGroup = ({
     ));
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2">
       <Select value={selectedTable?.id ?? ""} onValueChange={selectTable}>
-        <SelectTrigger className="h-9 w-[220px] gap-2 bg-background text-sm" aria-label="새 항목에 사용할 데이터">
+        <SelectTrigger className="h-8 w-[200px] shrink-0 gap-2 bg-background text-sm" aria-label="새 항목에 사용할 데이터">
           <Database className="h-4 w-4 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1 truncate text-left">
             <SelectValue placeholder="데이터 선택" />
@@ -73,7 +73,7 @@ const ItemGroup = ({
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="h-9 gap-1.5 bg-background" disabled={disabled}>
+          <Button variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 bg-background" disabled={disabled}>
             <Plus className="h-4 w-4" />
             항목 추가
           </Button>
@@ -87,7 +87,7 @@ const ItemGroup = ({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {disabled && <span className="text-xs text-muted-foreground">엑셀을 업로드하면 항목을 추가할 수 있습니다.</span>}
+      {disabled && <span className="hidden truncate text-xs text-muted-foreground lg:inline">엑셀을 업로드하면 항목을 추가할 수 있습니다.</span>}
     </div>
   );
 };

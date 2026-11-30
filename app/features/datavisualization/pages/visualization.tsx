@@ -1,4 +1,7 @@
 import React, { useContext, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { useHeaderSlot } from "~/features/app-shell/useHeaderSlot";
+import { measureLayout } from "../items/utils/layoutJson";
 import { requireUser } from "~/server/auth.server";
 import { saveDashboard, getDashboard } from "~/server/dashboard.server";
 import type { Route } from "./+types/visualization";
@@ -23,6 +26,12 @@ import { instantiateTemplate } from "~/features/templates/utils/instantiate";
 import type { TemplateSelection } from "~/features/templates/types";
 import ItemOptionDialog from "../items/components/common/itemOptionDialog";
 import { ChartRegistryContext } from "~/features/datavisualization/context/ChartRegistryContext";
+
+/**
+ * 패널 하나가 차지해야 하는 최소 크기(px). 세로·가로로 쌓인 패널 수 × 이 값을 캔버스 최소 크기로 두고,
+ * 화면이 그보다 작을 때만 스크롤합니다 (useLayoutItems 의 tabSetMinHeight 150 + 머리글보다 여유 있게)
+ */
+const PANEL_MIN_SIZE = 240;
 
 export type ActiveOption = {
   id: string;
@@ -88,6 +97,14 @@ const Visualization = () => {
     return dataTables.map((dt) => ({ ...dt.table, isSelected: dt.table.id === selectedId }));
   });
   const [dialogState, setDialogState] = useState<ActiveOption | null>(null);
+  const headerSlot = useHeaderSlot();
+
+  // 패널을 끌어 옮기거나 나누면 flexlayout 이 모델을 직접 바꾸므로, 그때마다 캔버스 최소 크기를 다시 계산
+  const [layoutVersion, setLayoutVersion] = useState(0);
+  const canvasMin = useMemo(() => {
+    const { rows, cols } = measureLayout(model.toJson().layout);
+    return { height: rows * PANEL_MIN_SIZE, width: cols * PANEL_MIN_SIZE };
+  }, [model, layoutVersion]);
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [saveName, setSaveName] = useState(dashboard?.name ?? template?.name ?? '새 대시보드');
 
@@ -234,24 +251,31 @@ const Visualization = () => {
     setShowSaveDialog(false);
   };
 
-  return (
-    <div className="flex h-full flex-col gap-3">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-1 pt-1">
-        <ItemGroup tables={tables} selectTable={selectTable} addItem={(type) => addItem(type, selectedTable)} />
-        <Button size="sm" className="h-9 gap-1.5" onClick={() => setShowSaveDialog(true)}>
-          <Save className="h-4 w-4" />
-          대시보드 저장
-        </Button>
-      </div>
+  // 도구(데이터 선택·항목 추가·저장)는 별도 줄 대신 앱 상단 바 안에 표시
+  const toolbar = (
+    <div className="flex min-w-0 flex-1 items-center gap-2">
+      <span aria-hidden className="h-5 w-px shrink-0 bg-border" />
+      <ItemGroup tables={tables} selectTable={selectTable} addItem={(type) => addItem(type, selectedTable)} />
+      <Button size="sm" className="ml-auto h-8 shrink-0 gap-1.5" onClick={() => setShowSaveDialog(true)}>
+        <Save className="h-4 w-4" />
+        저장
+      </Button>
+    </div>
+  );
 
-      {/* 패널 캔버스: 화면이 낮아도 차트가 눌리지 않도록 최소 높이를 두고 스크롤 */}
-      <div className="dashboard-canvas relative min-h-0 flex-1 overflow-auto rounded-xl bg-muted/50">
-        <div className="relative h-full min-h-[860px] min-w-[720px]">
+  return (
+    <div className="h-full">
+      {headerSlot && createPortal(toolbar, headerSlot)}
+
+      {/* 패널 캔버스: 쌓인 패널이 화면에 다 들어가면 그대로, 눌릴 만큼 많을 때만 최소 크기를 두고 스크롤 */}
+      <div className="dashboard-canvas relative h-full overflow-auto rounded-xl bg-muted/50">
+        <div className="relative h-full" style={{ minHeight: canvasMin.height, minWidth: canvasMin.width }}>
           <Layout
             model={model}
             factory={factory}
             onRenderTabSet={onRenderTabSet}
             onAction={onAction}
+            onModelChange={() => setLayoutVersion((v) => v + 1)}
           />
           {Object.keys(chartConfigs).length === 0 && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 text-center">

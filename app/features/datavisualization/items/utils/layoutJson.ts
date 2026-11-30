@@ -202,3 +202,22 @@ export function getNextIndexFromLayout(
   walk(layout);
   return max + 1;
 }
+
+/**
+ * 레이아웃이 세로·가로로 패널을 몇 개 쌓았는지 계산.
+ * flexlayout 은 루트 row 가 가로 배치이고, 중첩될 때마다 세로 ↔ 가로가 번갈아 바뀝니다.
+ * - 가로 row: 높이는 자식 중 최대, 너비는 자식 합
+ * - 세로 row: 높이는 자식 합, 너비는 자식 중 최대
+ */
+export function measureLayout(layout: IJsonModel["layout"]): { rows: number; cols: number } {
+  const walk = (node: any, horizontal: boolean): { rows: number; cols: number } => {
+    if (!node) return { rows: 0, cols: 0 };
+    if (node.type === "tabset") return { rows: 1, cols: 1 };
+    const kids = (node.children ?? []).map((child: any) => walk(child, !horizontal));
+    if (kids.length === 0) return { rows: 0, cols: 0 };
+    const sum = (key: "rows" | "cols") => kids.reduce((total: number, k: { rows: number; cols: number }) => total + k[key], 0);
+    const max = (key: "rows" | "cols") => Math.max(...kids.map((k: { rows: number; cols: number }) => k[key]));
+    return horizontal ? { rows: max("rows"), cols: sum("cols") } : { rows: sum("rows"), cols: max("cols") };
+  };
+  return walk(layout, true);
+}
