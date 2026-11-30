@@ -18,11 +18,13 @@ export interface TextStyle {
 }
 
 export interface PartialTextStyle {
+  [key: string]: unknown;
   color?: string;
   fontSize?: number;
 }
 
 export interface AxisLabel {
+  [key: string]: unknown;
   show?: boolean;
   rotate?: number;
 }
@@ -35,6 +37,8 @@ export interface Dataset {
 }
 
 export interface Title {
+  /** ECharts 의 나머지 옵션(axisLabel, splitLine, itemStyle 등)도 그대로 전달 */
+  [key: string]: unknown;
   text: string;
   textStyle?: TextStyle;
   subtext?: string;
@@ -43,14 +47,20 @@ export interface Title {
 }
 
 export interface Tooltip {
+  /** ECharts 의 나머지 옵션(axisLabel, splitLine, itemStyle 등)도 그대로 전달 */
+  [key: string]: unknown;
   trigger: 'item' | 'axis' | 'none';
 }
 
 export interface Legend {
+  /** ECharts 의 나머지 옵션(axisLabel, splitLine, itemStyle 등)도 그대로 전달 */
+  [key: string]: unknown;
   show: boolean;
 }
 
 export interface Xaxis {
+  /** ECharts 의 나머지 옵션(axisLabel, splitLine, itemStyle 등)도 그대로 전달 */
+  [key: string]: unknown;
   id: string;
   type: AxisType;
   name: string;
@@ -61,6 +71,8 @@ export interface Xaxis {
 }
 
  export interface Yaxis {
+  /** ECharts 의 나머지 옵션(axisLabel, splitLine, itemStyle 등)도 그대로 전달 */
+  [key: string]: unknown;
   id: string;
   type: AxisType;
   name: string;
@@ -71,6 +83,8 @@ export interface Xaxis {
 }
 
 export interface Series {
+  /** ECharts 의 나머지 옵션(axisLabel, splitLine, itemStyle 등)도 그대로 전달 */
+  [key: string]: unknown;
   type: string;
   name: string;
   encode?: {
@@ -88,6 +102,8 @@ export interface Series {
 }
 
 export interface PieSeries {
+  /** ECharts 의 나머지 옵션(axisLabel, splitLine, itemStyle 등)도 그대로 전달 */
+  [key: string]: unknown;
   type: 'pie';
   radius?: string | [string, string];
   data: PieDataItem[];

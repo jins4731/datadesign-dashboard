@@ -1,15 +1,15 @@
 import { Input } from "~/common/components/ui/input";
 import { Label } from "~/common/components/ui/label";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "~/common/components/ui/select";
 import { ITEM_SPECS } from "~/engine/items/specs";
 import type { OptionDialogProps } from "./itemOptionDialog";
 import SlotEditor from "./slotEditor";
 
+/** Y축 클릭 시: 축 이름(차트 위쪽에 가로로 표시)과 값으로 쓸 컬럼 */
 const YAxisDialog = ({ config, setConfig, context }: OptionDialogProps) => {
   const yAxis = config.options?.yAxis;
   if (!yAxis) return null;
 
-  const handleValueChanged = (key: string, value: any) => {
+  const handleValueChanged = (key: string, value: unknown) => {
     setConfig((prev) => ({
       ...prev,
       options: prev.options && { ...prev.options, yAxis: { ...prev.options.yAxis!, [key]: value } },
@@ -17,56 +17,38 @@ const YAxisDialog = ({ config, setConfig, context }: OptionDialogProps) => {
   };
 
   return (
-    <div className="flex flex-col gap-4 h-full overflow-y-auto">
-      <Label className="text-lg font-semibold">Y 축</Label>
+    <div className="flex flex-col gap-4">
+      <Label className="text-lg font-semibold">Y축</Label>
 
-      <div className="rounded-xl border p-4 space-y-4">
-        <Label className="font-semibold">축 설정</Label>
-
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1">
-            <Label className="text-sm text-muted-foreground">Display Name</Label>
-            <Input
-              type="text"
-              value={yAxis.name}
-              onChange={(e) => handleValueChanged("name", e.target.value)}
-            />
-          </div>
-
-          <div className="space-y-1">
-            <Label className="text-sm text-muted-foreground">위치</Label>
-            <Select value={yAxis.nameLocation} onValueChange={(value) => handleValueChanged("nameLocation", value)}>
-              <SelectTrigger>
-                <SelectValue placeholder="위치 선택" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectLabel>Location</SelectLabel>
-                  {["start", "middle", "end"].map((v) => (
-                    <SelectItem key={v} value={v}>{v}</SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1">
-            <Label className="text-sm text-muted-foreground">색상</Label>
-            <Input
-              type="color"
-              value={yAxis.nameTextStyle?.color}
-              onChange={(e) => handleValueChanged("nameTextStyle", { ...yAxis.nameTextStyle, color: e.target.value })}
-            />
-          </div>
-
-          <div className="space-y-1">
-            <Label className="text-sm text-muted-foreground">글자 크기</Label>
-            <Input
-              type="number"
-              value={yAxis.nameTextStyle?.fontSize}
-              onChange={(e) => handleValueChanged("nameTextStyle", { ...yAxis.nameTextStyle, fontSize: Number(e.target.value) })}
-            />
-          </div>
+      <div className="grid grid-cols-[1fr_auto_auto] items-end gap-3 rounded-xl border p-3">
+        <div className="space-y-1">
+          <Label htmlFor="y-axis-name" className="text-sm text-muted-foreground">축 이름 (단위 등)</Label>
+          <Input
+            id="y-axis-name"
+            value={yAxis.name}
+            placeholder="예: 매출액(원)"
+            onChange={(e) => handleValueChanged("name", e.target.value)}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="y-axis-color" className="text-sm text-muted-foreground">색상</Label>
+          <Input
+            id="y-axis-color"
+            type="color"
+            className="h-9 w-12 cursor-pointer p-1"
+            value={yAxis.nameTextStyle?.color ?? "#52525b"}
+            onChange={(e) => handleValueChanged("nameTextStyle", { ...yAxis.nameTextStyle, color: e.target.value })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="y-axis-size" className="text-sm text-muted-foreground">글자 크기</Label>
+          <Input
+            id="y-axis-size"
+            type="number"
+            className="h-9 w-20"
+            value={yAxis.nameTextStyle?.fontSize ?? 12}
+            onChange={(e) => handleValueChanged("nameTextStyle", { ...yAxis.nameTextStyle, fontSize: Number(e.target.value) })}
+          />
         </div>
       </div>
 

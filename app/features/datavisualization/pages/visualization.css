@@ -4,21 +4,78 @@
   position: relative !important;
 }
 
-.flexlayout__tabset {
-  border-radius: 0.75rem;
+/*
+ * 대시보드 패널 스타일 (flexlayout light 테마 위에 덮어씀)
+ * 회색 캔버스 위에 흰 카드 패널, 머리글은 제목만 또렷하게, 분할선은 평소엔 보이지 않다가 마우스를 올리면 표시
+ */
+.dashboard-canvas .flexlayout__layout {
+  --color-background: transparent;
+  --color-base: transparent;
+  --color-text: var(--foreground);
+  --color-tabset-background: var(--background);
+  --color-tabset-background-selected: var(--background);
+  --color-tabset-background-maximized: var(--background);
+  --color-tabset-header-background: var(--background);
+  --color-tabset-divider-line: var(--border);
+  --color-tab-content: var(--background);
+  --color-tab-selected: var(--foreground);
+  --color-tab-selected-background: transparent;
+  --color-tab-unselected: var(--muted-foreground);
+  --color-tab-unselected-background: transparent;
+  --color-tab-textbox-background: var(--muted);
+  --color-splitter: transparent;
+  --color-splitter-hover: color-mix(in oklab, var(--primary) 30%, transparent);
+  --color-splitter-drag: color-mix(in oklab, var(--primary) 45%, transparent);
+  --color-drag-rect-border: var(--primary);
+  --color-icon: var(--muted-foreground);
+  --font-family: inherit;
+  --font-size: 14px;
+}
+
+.dashboard-canvas .flexlayout__tabset {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgb(24 24 27 / 0.04), 0 1px 3px rgb(24 24 27 / 0.03);
   overflow: hidden;
 }
 
-.flexlayout__tab {
-  font-size: 12px;
+.dashboard-canvas .flexlayout__tabset_tabbar_outer {
+  padding: 4px 6px 0 10px;
 }
 
-.flexlayout__tab_button {
+/* 패널 제목 (탭) */
+.dashboard-canvas .flexlayout__tab_button {
+  padding: 4px 6px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 6px;
+}
+
+.dashboard-canvas .flexlayout__tab_button--unselected {
+  font-weight: 500;
+}
+
+/* 닫기(✕)는 패널에 마우스를 올렸을 때만 */
+.dashboard-canvas .flexlayout__tab_button_trailing {
+  opacity: 0;
+  transition: opacity 120ms;
+}
+
+.dashboard-canvas .flexlayout__tabset:hover .flexlayout__tab_button_trailing,
+.dashboard-canvas .flexlayout__tab_button_trailing:focus-visible {
   opacity: 0.6;
 }
 
-.flexlayout__tab_button--selected {
+.dashboard-canvas .flexlayout__tab_button_trailing:hover {
   opacity: 1;
+}
+
+.dashboard-canvas .flexlayout__tab_toolbar {
+  gap: 2px;
+}
+
+.dashboard-canvas .flexlayout__tab_toolbar_button {
+  border-radius: 6px;
 }
 
 /* flexlayout이 차트 위에 올리는 이벤트 레이어 무력화 */
@@ -34,4 +91,3 @@
 .echarts-for-react canvas {
   pointer-events: auto !important;
 }
-

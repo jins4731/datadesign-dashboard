@@ -102,6 +102,8 @@ export function migrateDarkTextColors(options: EChartsOptions | undefined): ECha
       next[axisKey] = { ...axis, nameTextStyle: { ...axis.nameTextStyle, color: DEFAULT_NAME_TEXT_STYLE.color } } as never;
     }
   }
+  // 예전 기본 Y축 이름("측정값")은 의미 없는 자리표시자라 비움 (지금은 Y축 이름을 차트 위쪽에 표시)
+  if (next.yAxis?.name === '측정값') next.yAxis = { ...next.yAxis, name: '' };
   return next;
 }
 

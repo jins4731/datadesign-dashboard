@@ -39,13 +39,13 @@ export const DEFAULT_COLORS = [
 ];
 
 export const CHART_OPTION_SUPPORT: Record<ChartType, ActiveOption['componentType'][]> = {
-  bar: ['xAxis', 'yAxis', 'series', 'title'],
-  line: ['xAxis', 'yAxis', 'series', 'title'],
-  scatter: ['xAxis', 'yAxis', 'series', 'title'],
-  pie: ['series', 'title'],
-  // 위젯은 제목 클릭(title)과 데이터 설정 버튼(series)으로 다이얼로그를 엶
-  kpi: ['series', 'title'],
-  table: ['series', 'title'],
-  progress: ['series', 'title'],
+  bar: ['xAxis', 'yAxis', 'series'],
+  line: ['xAxis', 'yAxis', 'series'],
+  scatter: ['xAxis', 'yAxis', 'series'],
+  pie: ['series'],
+  // 'series' = 항목 설정(제목·데이터) 창. 모든 항목은 패널 머리글의 설정 버튼으로도 엶
+  kpi: ['series'],
+  table: ['series'],
+  progress: ['series'],
 };
 

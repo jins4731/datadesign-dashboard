@@ -1,28 +1,33 @@
-import { ChartBar, ChartLine, ChartPie, ChartScatter, Gauge, Sheet, Target } from "lucide-react";
+import { ChartBar, ChartLine, ChartPie, ChartScatter, Database, Gauge, Plus, Sheet, Target } from "lucide-react";
 import { Button } from "~/common/components/ui/button";
-import { ButtonGroup } from "~/common/components/ui/button-group";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "~/common/components/ui/select";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "~/common/components/ui/dropdown-menu";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "~/common/components/ui/select";
 import type { ChartType } from "~/engine/types/chart-config.types";
 import type { TableNode } from "~/root";
 
-const chartButtons: { type: ChartType; icon: typeof ChartBar; label: string }[] = [
-  { type: "bar",      icon: ChartBar,     label: "막대 차트" },
-  { type: "line",     icon: ChartLine,    label: "라인 차트" },
-  { type: "scatter",  icon: ChartScatter, label: "산점도" },
-  { type: "pie",      icon: ChartPie,     label: "파이 차트" },
-  { type: "kpi",      icon: Gauge,        label: "KPI 카드" },
-  { type: "table",    icon: Sheet,        label: "표" },
-  { type: "progress", icon: Target,       label: "목표 진행" },
+type ItemOption = { type: ChartType; icon: typeof ChartBar; label: string; description: string };
+
+const CHARTS: ItemOption[] = [
+  { type: "bar", icon: ChartBar, label: "막대 차트", description: "항목별 값 비교" },
+  { type: "line", icon: ChartLine, label: "라인 차트", description: "시간에 따른 추이" },
+  { type: "pie", icon: ChartPie, label: "파이 차트", description: "전체 중 비중" },
+  { type: "scatter", icon: ChartScatter, label: "산점도", description: "값의 분포" },
 ];
 
+const WIDGETS: ItemOption[] = [
+  { type: "kpi", icon: Gauge, label: "KPI 카드", description: "핵심 숫자 하나와 증감" },
+  { type: "table", icon: Sheet, label: "표", description: "묶어서 집계한 요약 표" },
+  { type: "progress", icon: Target, label: "목표 진행", description: "목표 대비 달성률" },
+];
+
+/** 대시보드 상단 도구: 새 항목에 쓸 데이터 시트 선택 + 항목 추가 메뉴 */
 const ItemGroup = ({
   tables,
   selectTable,
@@ -35,42 +40,54 @@ const ItemGroup = ({
   const selectedTable = tables.find((t) => t.isSelected);
   const disabled = !selectedTable;
 
+  const renderItems = (items: ItemOption[]) =>
+    items.map(({ type, icon: Icon, label, description }) => (
+      <DropdownMenuItem key={type} onSelect={() => addItem(type)} className="gap-3 py-2">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+          <Icon className="h-4 w-4" />
+        </span>
+        <span className="flex flex-col">
+          <span className="text-sm font-medium">{label}</span>
+          <span className="text-xs text-muted-foreground">{description}</span>
+        </span>
+      </DropdownMenuItem>
+    ));
+
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-2">
       <Select value={selectedTable?.id ?? ""} onValueChange={selectTable}>
-        <SelectTrigger className="w-[160px] h-8 text-xs">
-          <SelectValue placeholder="데이터 선택" />
+        <SelectTrigger className="h-9 w-[220px] gap-2 bg-background text-sm" aria-label="새 항목에 사용할 데이터">
+          <Database className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate text-left">
+            <SelectValue placeholder="데이터 선택" />
+          </span>
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
-            <SelectLabel>데이터 테이블</SelectLabel>
             {tables.map((table) => (
-              <SelectItem key={table.id} value={table.id}>
-                {table.label}
-              </SelectItem>
+              <SelectItem key={table.id} value={table.id}>{table.label}</SelectItem>
             ))}
           </SelectGroup>
         </SelectContent>
       </Select>
 
-      <div className="h-5 w-px bg-border" />
-
-      <ButtonGroup className="flex divide-x divide-gray-200 dark:divide-gray-700">
-        {chartButtons.map(({ type, icon: Icon, label }) => (
-          <Button
-            key={type}
-            variant="default"
-            size="icon-lg"
-            disabled={disabled}
-            onClick={() => addItem(type)}
-            title={`${label} 추가`}
-            aria-label={`${label} 추가`}
-            className="disabled:opacity-30"
-          >
-            <Icon className="h-4 w-4" />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="sm" className="h-9 gap-1.5 bg-background" disabled={disabled}>
+            <Plus className="h-4 w-4" />
+            항목 추가
           </Button>
-        ))}
-      </ButtonGroup>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-64">
+          <DropdownMenuLabel className="text-xs text-muted-foreground">차트</DropdownMenuLabel>
+          {renderItems(CHARTS)}
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel className="text-xs text-muted-foreground">지표</DropdownMenuLabel>
+          {renderItems(WIDGETS)}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      {disabled && <span className="text-xs text-muted-foreground">엑셀을 업로드하면 항목을 추가할 수 있습니다.</span>}
     </div>
   );
 };

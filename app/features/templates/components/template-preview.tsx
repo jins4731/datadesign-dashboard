@@ -28,7 +28,8 @@ function toPreviewOption(type: EChartType, resolved: Extract<ResolveResult, { ok
     ...option,
     animation: false,
     backgroundColor: "transparent",
-    title: { ...option.title, triggerEvent: false, textStyle: { ...option.title?.textStyle, fontSize: 11 } },
+    // 미리보기에는 패널 머리글이 없으므로 차트 제목을 표시
+    title: { ...option.title, show: true, left: 6, top: 4, triggerEvent: false, textStyle: { ...option.title?.textStyle, fontSize: 11 } },
     legend: { show: false },
     grid: { left: 8, right: 10, top: 34, bottom: 4, containLabel: true },
     xAxis: axis(option.xAxis),

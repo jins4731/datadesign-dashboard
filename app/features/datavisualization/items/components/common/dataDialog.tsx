@@ -8,8 +8,26 @@ import SlotEditor from "./slotEditor";
 const DataDialog = ({ config, setConfig, context }: OptionDialogProps) => {
   const spec = ITEM_SPECS[config.type];
 
+  const title = config.options?.title?.text ?? "";
+
   return (
     <div className="flex flex-col gap-3">
+      {/* 제목: 패널 머리글에 표시 (머리글을 더블클릭해서 바꿀 수도 있음) */}
+      <div className="space-y-1.5">
+        <Label htmlFor="item-title" className="font-semibold">제목</Label>
+        <Input
+          id="item-title"
+          value={title}
+          placeholder="항목 제목"
+          onChange={(e) =>
+            setConfig((prev) => ({
+              ...prev,
+              options: prev.options && { ...prev.options, title: { ...prev.options.title, text: e.target.value } },
+            }))
+          }
+        />
+      </div>
+
       <div>
         <Label className="text-lg font-semibold">데이터</Label>
         <p className="text-xs text-muted-foreground">

@@ -1,4 +1,4 @@
-import { Settings2, Unplug } from "lucide-react";
+import { Unplug } from "lucide-react";
 import { Button } from "~/common/components/ui/button";
 import type { ResolveResult } from "~/engine/resolve";
 import type { ChartSettings } from "~/engine/types/chart-config.types";
@@ -38,8 +38,9 @@ export function MissingData({ id, resolved, openOption, compact }: Omit<ItemProp
 }
 
 /**
- * ECharts 가 아닌 아이템의 공통 틀: 제목(클릭 → 제목 설정), 데이터 설정 버튼, 미연결 안내.
- * 차트는 ECharts 클릭 이벤트로 다이얼로그를 열지만 위젯은 이 버튼들로 엽니다.
+ * ECharts 가 아닌 아이템의 공통 틀.
+ * 대시보드에서는 패널 머리글(탭)이 제목과 설정 버튼을 담당하므로 본문만 그리고,
+ * 머리글이 없는 템플릿 미리보기(compact)에서만 제목을 함께 표시합니다.
  */
 export function WidgetFrame({
   id,
@@ -50,41 +51,10 @@ export function WidgetFrame({
   children,
 }: ItemProps & { children: React.ReactNode }) {
   const title = settings.options?.title?.text ?? "";
-  const titleColor = settings.options?.title?.textStyle?.color;
 
   return (
-    <div className={`group flex h-full w-full flex-col overflow-hidden ${compact ? "p-1.5" : "p-3"}`}>
-      <div className="flex items-center justify-between gap-2">
-        {openOption && !compact ? (
-          <button
-            type="button"
-            title="제목 설정"
-            onClick={() => openOption({ id, componentType: "title" })}
-            className="truncate text-left text-sm font-semibold hover:underline"
-            style={titleColor ? { color: titleColor } : undefined}
-          >
-            {title}
-          </button>
-        ) : (
-          <span
-            className={`truncate font-semibold ${compact ? "text-[11px]" : "text-sm"}`}
-            style={titleColor ? { color: titleColor } : undefined}
-          >
-            {title}
-          </span>
-        )}
-        {openOption && !compact && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 shrink-0 opacity-60 group-hover:opacity-100"
-            aria-label="데이터 설정"
-            onClick={() => openOption({ id, componentType: "series" })}
-          >
-            <Settings2 className="h-4 w-4" />
-          </Button>
-        )}
-      </div>
+    <div className={`flex h-full w-full flex-col overflow-hidden ${compact ? "p-1.5" : "px-5 py-4"}`}>
+      {compact && <span className="truncate text-[11px] font-semibold">{title}</span>}
       <div className="min-h-0 flex-1">
         {resolved.ok ? children : <MissingData id={id} resolved={resolved} openOption={openOption} compact={compact} />}
       </div>
