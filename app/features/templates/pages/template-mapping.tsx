@@ -15,7 +15,7 @@ import type { TableData } from "~/root";
 import type { Route } from "./+types/template-mapping";
 import { getTemplate } from "../data/templates";
 import TemplatePreview from "../components/template-preview";
-import { autoMap, autoMapColumns, isMappingComplete } from "../utils/autoMap";
+import { autoMap, autoMapColumns, isMappingComplete, roleAcceptsColumn } from "../utils/autoMap";
 import { isItemResolvable } from "../utils/instantiate";
 import type { TemplateSelection } from "../types";
 import type { DataMapping } from "~/engine/types/binding.types";
@@ -147,7 +147,7 @@ const TemplateMappingPage = ({ loaderData }: Route.ComponentProps) => {
 
                 <div className="divide-y rounded-lg border">
                   {source.roles.map((role) => {
-                    const candidates = table?.children.filter((c) => c.type === role.type) ?? [];
+                    const candidates = table?.children.filter((c) => roleAcceptsColumn(role.type, c.type)) ?? [];
                     const value = sourceMapping?.columns[role.key] ?? null;
                     const missing = role.required && !value;
 
@@ -194,7 +194,7 @@ const TemplateMappingPage = ({ loaderData }: Route.ComponentProps) => {
                   })}
                 </div>
 
-                {table && source.roles.some((f) => !table.children.some((c) => c.type === f.type)) && (
+                {table && source.roles.some((f) => !table.children.some((c) => roleAcceptsColumn(f.type, c.type))) && (
                   <p className="mt-2 text-xs text-amber-500">
                     이 시트에 일부 타입의 컬럼이 없습니다. 업로드 화면에서 컬럼 타입(숫자/텍스트)을 확인하세요.
                   </p>

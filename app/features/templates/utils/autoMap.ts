@@ -2,6 +2,13 @@ import type { DataMapping } from "~/engine/types/binding.types";
 import type { TableData, TableNode } from "~/root";
 import type { DashboardTemplate, TemplateRole, TemplateSource } from "../types";
 
+/**
+ * 역할에 연결할 수 있는 컬럼 타입인지.
+ * 텍스트 역할(기간·카테고리 등)은 날짜 컬럼도 허용 — 날짜는 "2025-01-15" 텍스트로 저장되므로 묶기 기준으로 쓸 수 있음
+ */
+export const roleAcceptsColumn = (roleType: TemplateRole['type'], columnType: string) =>
+  roleType === columnType || (roleType === 'string' && columnType === 'date');
+
 const normalize = (s: string) => s.toLowerCase().replace(/[\s_\-()]/g, '');
 
 const matchesHint = (label: string, hints: string[] = []) => {
@@ -13,7 +20,7 @@ const matchesHint = (label: string, hints: string[] = []) => {
 function scoreTable(source: TemplateSource, table: TableNode) {
   let score = matchesHint(table.label, source.hints) ? 3 : 0;
   for (const role of source.roles) {
-    const candidates = table.children.filter((c) => c.type === role.type);
+    const candidates = table.children.filter((c) => roleAcceptsColumn(role.type, c.type));
     if (candidates.some((c) => matchesHint(c.label, role.hints))) score += 2;
     else if (role.required && candidates.length > 0) score += 1;
     else if (role.required) score -= 5;
@@ -33,7 +40,7 @@ export function autoMapColumns(roles: TemplateRole[], table: TableNode | undefin
   // 1차: 힌트 일치
   for (const role of roles) {
     const col = table.children.find(
-      (c) => c.type === role.type && !used.has(c.label) && matchesHint(c.label, role.hints),
+      (c) => roleAcceptsColumn(role.type, c.type) && !used.has(c.label) && matchesHint(c.label, role.hints),
     );
     result[role.key] = col?.label ?? null;
     if (col) used.add(col.label);
@@ -41,7 +48,7 @@ export function autoMapColumns(roles: TemplateRole[], table: TableNode | undefin
   // 2차: 필수 역할은 남은 같은 타입 컬럼으로
   for (const role of roles) {
     if (result[role.key] || !role.required) continue;
-    const col = table.children.find((c) => c.type === role.type && !used.has(c.label));
+    const col = table.children.find((c) => roleAcceptsColumn(role.type, c.type) && !used.has(c.label));
     result[role.key] = col?.label ?? null;
     if (col) used.add(col.label);
   }

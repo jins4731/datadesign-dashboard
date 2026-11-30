@@ -32,7 +32,8 @@ const periodRole: TemplateRole = {
   type: 'string',
   required: false,
   description: '월·분기 등 텍스트 형식 기간 (예: 2025-01)',
-  hints: ['월', '기간', '일자', '날짜', '연도', '분기', 'month', 'date', 'period', 'year', 'quarter'],
+  hints: ['월', '기간', '일자', '날짜', '연도', '분기', '주문일', '거래일', '판매일', '결제일', '일시',
+    'month', 'date', 'period', 'year', 'quarter'],
   sample: { values: ['2025-01', '2025-02', '2025-03', '2025-04', '2025-05', '2025-06'], sequential: true },
 };
 
