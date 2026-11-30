@@ -1,24 +1,31 @@
-import { type RouteConfig, index, prefix, route } from "@react-router/dev/routes";
+import { type RouteConfig, index, layout, prefix, route } from "@react-router/dev/routes";
 
 export default [
-  index("features/home/pages/home.tsx"),
+  // 랜딩 페이지 (로그인 없이 공개)
+  index("features/marketing/pages/landing.tsx"),
 
+  // 로그인·회원가입 (사이드바 없는 단독 화면)
   ...prefix("auth", [
     route("login",  "features/auth/pages/login.tsx"),
     route("signup", "features/auth/pages/signup.tsx"),
     route("logout", "features/auth/pages/logout.tsx"),
   ]),
 
-  ...prefix("fileupload", [
-    index("features/fileupload/pages/file-upload.tsx"),
-  ]),
+  // 앱 화면 (로그인 필요, 사이드바 레이아웃)
+  layout("features/app-shell/app-layout.tsx", [
+    route("app", "features/home/pages/home.tsx"),
 
-  ...prefix("templates", [
-    index("features/templates/pages/template-gallery.tsx"),
-    route(":templateId", "features/templates/pages/template-mapping.tsx"),
-  ]),
+    ...prefix("fileupload", [
+      index("features/fileupload/pages/file-upload.tsx"),
+    ]),
 
-  ...prefix("visualization", [
-    index("features/datavisualization/pages/visualization.tsx"),
+    ...prefix("templates", [
+      index("features/templates/pages/template-gallery.tsx"),
+      route(":templateId", "features/templates/pages/template-mapping.tsx"),
+    ]),
+
+    ...prefix("visualization", [
+      index("features/datavisualization/pages/visualization.tsx"),
+    ]),
   ]),
 ] satisfies RouteConfig;

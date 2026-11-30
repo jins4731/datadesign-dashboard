@@ -3,7 +3,7 @@ import { requireUser } from "~/server/auth.server";
 import { saveDashboard, getDashboard } from "~/server/dashboard.server";
 import type { Route } from "./+types/visualization";
 import { Action, Actions, BorderNode, Layout, TabSetNode, type ITabSetRenderValues } from 'flexlayout-react';
-import "flexlayout-react/style/dark.css";
+import "flexlayout-react/style/light.css";
 import "./visualization.css";
 import { ITEM_COMPONENTS } from "../items/components/itemRegistry";
 import ItemGroup from '../items/components/common/itemGroup';
@@ -155,7 +155,7 @@ const Visualization = () => {
       const chart = registry?.get(id);
       if (!chart) return;
       chart.resize();
-      const dataUrl = chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: "#transparent" });
+      const dataUrl = chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: "#ffffff" });
       if (!dataUrl) return;
       const a = document.createElement("a");
       a.href = dataUrl;

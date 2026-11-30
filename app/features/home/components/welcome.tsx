@@ -1,11 +1,9 @@
-import { useNavigate, useOutletContext, Link } from "react-router";
-import { AnimatedGradientText } from "~/common/components/ui/animated-gradient-text";
-import FeatureCard from "./featureCard";
-import { BlurFade } from "~/common/components/ui/blur-fade";
-import { Button } from "~/common/components/ui/button";
-import type { TableData } from "~/root";
-import { SAMPLE_TABLE_DATA } from "../data/sampleData";
-import { LayoutDashboard, Plus, Clock } from "lucide-react";
+import { Link, useNavigate, useOutletContext } from "react-router";
+import { ArrowRight, Clock, LayoutDashboard, LayoutTemplate, Sparkles, Upload } from "lucide-react";
+import type { RootOutletContext } from "~/root";
+import { getTemplate } from "~/features/templates/data/templates";
+import { buildSampleDataset } from "~/features/templates/utils/sampleData";
+import type { TemplateSelection } from "~/features/templates/types";
 
 type SavedDashboard = {
   id: string;
@@ -13,113 +11,127 @@ type SavedDashboard = {
   updatedAt: Date;
 };
 
-type Props = {
-  savedDashboards: SavedDashboard[];
-};
-
 function formatDate(date: Date) {
   const d = new Date(date);
-  const now = new Date();
-  const diff = now.getTime() - d.getTime();
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-
-  if (days === 0) return '오늘';
-  if (days === 1) return '어제';
+  const days = Math.floor((Date.now() - d.getTime()) / (1000 * 60 * 60 * 24));
+  if (days === 0) return "오늘";
+  if (days === 1) return "어제";
   if (days < 7) return `${days}일 전`;
-  return d.toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' });
+  return d.toLocaleDateString("ko-KR", { month: "short", day: "numeric" });
 }
 
-export function Welcome({ savedDashboards }: Props) {
-  const navigate = useNavigate();
-  const { addNode, dataTables } = useOutletContext<{
-    addNode: ({ node }: { node: TableData }) => void;
-    dataTables: TableData[];
-  }>();
+/** 샘플 체험에 쓰는 템플릿 (KPI·표·목표 진행까지 모두 보여주는 템플릿) */
+const SAMPLE_TEMPLATE_ID = "business-overview";
 
-  const handleSampleView = () => {
-    const alreadyLoaded = dataTables.some(dt => dt.table.id === SAMPLE_TABLE_DATA.table.id);
-    if (!alreadyLoaded) {
-      addNode({ node: SAMPLE_TABLE_DATA });
+/** 로그인 후 앱 홈: 빠른 시작 + 저장된 대시보드 목록 */
+export function Welcome({ savedDashboards }: { savedDashboards: SavedDashboard[] }) {
+  const navigate = useNavigate();
+  const { addNode, dataTables } = useOutletContext<RootOutletContext>();
+
+  // 템플릿 샘플 데이터를 데이터 테이블로 추가하고, 그 템플릿으로 바로 대시보드를 엶
+  const openSampleDashboard = () => {
+    const template = getTemplate(SAMPLE_TEMPLATE_ID)!;
+    const sample = buildSampleDataset(template);
+    for (const node of sample.dataTables) {
+      if (!dataTables.some((dt) => dt.table.id === node.table.id)) addNode({ node });
     }
-    navigate('/visualization');
+    const selection: TemplateSelection = { templateId: template.id, mapping: sample.mapping };
+    navigate("/visualization", { state: { template: selection } });
   };
 
-  return (
-    <main className="h-full overflow-y-auto bg-gradient-to-b from-gray-50 to-white dark:from-gray-900 dark:to-gray-950">
-      <div className="flex flex-col items-center px-6 py-16 space-y-16 max-w-4xl mx-auto">
+  const actions = [
+    {
+      to: "/templates",
+      icon: LayoutTemplate,
+      title: "템플릿으로 시작",
+      description: "템플릿을 고르고 엑셀 컬럼만 연결하면 대시보드가 완성됩니다.",
+      highlight: true,
+    },
+    {
+      to: "/fileupload",
+      icon: Upload,
+      title: "엑셀 업로드",
+      description: "파일을 올리면 헤더·날짜·합계 행을 자동으로 정리해 읽습니다.",
+    },
+    {
+      to: "/visualization",
+      icon: LayoutDashboard,
+      title: "빈 대시보드",
+      description: "차트·KPI·표를 직접 골라 자유롭게 배치합니다.",
+    },
+  ];
 
-        {/* Hero */}
-        <header className="text-center space-y-6 w-full">
-          <BlurFade delay={0}>
-            <h1 className="text-5xl md:text-6xl font-bold tracking-tight text-gray-900 dark:text-white">
-              <AnimatedGradientText>Excel을 대시보드로</AnimatedGradientText>
-            </h1>
-          </BlurFade>
-          <BlurFade delay={0.15}>
-            <p className="text-lg text-gray-500 dark:text-gray-400 leading-relaxed max-w-md mx-auto">
-              엑셀 파일을 업로드하면<br className="hidden sm:block" />
-              차트와 지표가 자동으로 생성됩니다.
-            </p>
-          </BlurFade>
-          <BlurFade delay={0.25}>
-            <div className="flex justify-center gap-3">
-              <Button asChild size="lg" className="rounded-xl px-6">
-                <Link to="/fileupload">
-                  <Plus className="h-4 w-4 mr-1.5" />
-                  엑셀 업로드
-                </Link>
-              </Button>
-              <Button variant="outline" size="lg" className="rounded-xl px-6" onClick={handleSampleView}>
-                샘플 보기
-              </Button>
-            </div>
-          </BlurFade>
+  return (
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-10">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-bold tracking-tight">무엇을 만들어 볼까요?</h1>
+            <p className="text-sm text-muted-foreground">엑셀 파일 하나로 보고용 대시보드를 바로 만들 수 있습니다.</p>
+          </div>
+          <button
+            type="button"
+            onClick={openSampleDashboard}
+            className="inline-flex items-center gap-1.5 rounded-full border bg-background px-4 py-2 text-sm font-medium shadow-sm transition-colors hover:bg-muted"
+          >
+            <Sparkles className="h-4 w-4 text-primary" />
+            샘플 데이터로 체험하기
+          </button>
         </header>
 
-        {/* Feature Cards */}
-        <BlurFade delay={0.35} className="w-full">
-          <section className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full">
-            <FeatureCard title="엑셀 그대로" description="첫 행을 컬럼으로 인식하여 별도 설정 없이 바로 분석" />
-            <FeatureCard title="자동 시각화" description="숫자는 지표로, 텍스트는 차원으로 자동 분류" />
-            <FeatureCard title="자유로운 레이아웃" description="차트를 드래그로 배치하고 PNG로 개별 저장" />
-          </section>
-        </BlurFade>
-
-        <p className="text-xs text-gray-400 dark:text-gray-600">
-          ✔ 첫 행은 컬럼명 &nbsp;·&nbsp; ✔ 병합 셀 없음 &nbsp;·&nbsp; ✔ 피벗용 엑셀 형식
-        </p>
-
-        {/* 저장된 대시보드 목록 */}
-        {savedDashboards.length > 0 && (
-          <BlurFade delay={0} className="w-full">
-            <section className="w-full space-y-3">
-              <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                내 대시보드
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                {savedDashboards.map((d) => (
-                  <Link
-                    key={d.id}
-                    to={`/visualization?dashboardId=${d.id}`}
-                    className="group flex items-center gap-3 rounded-xl border bg-white dark:bg-gray-900 px-4 py-3.5 shadow-sm hover:shadow-md hover:border-primary/30 transition-all duration-200"
-                  >
-                    <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10 shrink-0 group-hover:bg-primary/15 transition-colors">
-                      <LayoutDashboard className="h-4 w-4 text-primary" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium truncate">{d.name}</p>
-                      <div className="flex items-center gap-1 mt-0.5">
-                        <Clock className="h-3 w-3 text-muted-foreground" />
-                        <p className="text-xs text-muted-foreground">{formatDate(d.updatedAt)}</p>
-                      </div>
-                    </div>
-                  </Link>
-                ))}
+        <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {actions.map(({ to, icon: Icon, title, description, highlight }) => (
+            <Link
+              key={to}
+              to={to}
+              className={`group flex flex-col gap-3 rounded-2xl border p-5 transition-all hover:-translate-y-0.5 hover:shadow-md ${
+                highlight ? "border-primary/30 bg-primary/5" : "bg-background"
+              }`}
+            >
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Icon className="h-5 w-5" />
+              </span>
+              <div className="space-y-1">
+                <h2 className="flex items-center gap-1 font-semibold">
+                  {title}
+                  <ArrowRight className="h-4 w-4 opacity-0 transition-opacity group-hover:opacity-100" />
+                </h2>
+                <p className="text-sm text-muted-foreground">{description}</p>
               </div>
-            </section>
-          </BlurFade>
-        )}
+            </Link>
+          ))}
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="text-sm font-semibold text-muted-foreground">내 대시보드</h2>
+          {savedDashboards.length === 0 ? (
+            <div className="rounded-2xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground">
+              아직 저장한 대시보드가 없습니다. 대시보드 화면의 <strong className="font-medium text-foreground">저장</strong> 버튼으로 저장하면 여기에 표시됩니다.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+              {savedDashboards.map((d) => (
+                <Link
+                  key={d.id}
+                  to={`/visualization?dashboardId=${d.id}`}
+                  className="group flex items-center gap-3 rounded-xl border bg-background px-4 py-3.5 shadow-sm transition-all hover:border-primary/30 hover:shadow-md"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <LayoutDashboard className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{d.name}</span>
+                    <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                      <Clock className="h-3 w-3" />
+                      {formatDate(d.updatedAt)}
+                    </span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
-    </main>
+    </div>
   );
 }

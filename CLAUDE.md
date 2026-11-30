@@ -29,6 +29,12 @@ React 19 + React Router v7 framework mode (SSR 활성화, `vercelPreset`, Vercel
 
 ### 라우팅 & 인증
 - 라우트는 `app/routes.ts`에 명시적으로 선언합니다 (파일 기반 라우팅 아님). 페이지는 `app/features/<feature>/pages/`에 위치합니다. `features/datatables`는 존재하지만 라우트에 연결되어 있지 않습니다.
+- 화면은 세 갈래입니다:
+  - `/` 랜딩 페이지 (`features/marketing`, 로그인 없이 공개)
+  - `/auth/*` 로그인·회원가입 (단독 화면)
+  - 앱 화면: `features/app-shell/app-layout.tsx` 레이아웃 라우트(사이드바 + 상단 바, 로더에서 `requireUser`) 아래에 `/app`(홈) · `/fileupload` · `/templates` · `/visualization`
+  - 로그인 후 이동·로그인 상태에서 `/auth/*` 접근 시 `/app`, 로그아웃 후 `/`
+- `root.tsx`는 문서 틀(`Layout`)과 업로드 데이터 상태만 가지며, 화면 틀은 각 레이아웃이 그립니다. 랜딩 페이지 문구(FAQ 등)는 현재 제품 동작을 그대로 적은 것이므로 기능이 바뀌면 함께 고칩니다.
 - 라우트 타입은 생성되는 `./+types/<route>`에서 가져옵니다 (라우트 변경 후 `typecheck`/dev 실행으로 재생성).
 - 서버 전용 코드는 `app/server/*.server.ts`에 있습니다. 인증은 `@supabase/ssr`로 요청 쿠키를 파싱하며, `createSupabaseServerClient`가 반환하는 `responseHeaders`를 Set-Cookie 전달을 위해 응답에 포함해야 합니다.
 - `requireUser(request)` (미인증 시 `/auth/login`으로 리다이렉트) / `getOptionalUser(request)`는 성능을 위해 의도적으로 `getSession()`(네트워크 요청 없이 쿠키를 로컬에서 읽음)을 사용합니다. 특별한 이유가 없다면 유지하세요.
@@ -63,6 +69,7 @@ React 19 + React Router v7 framework mode (SSR 활성화, `vercelPreset`, Vercel
 ### 대시보드 (`features/datavisualization`)
 - `useLayoutItems`는 함께 동기화되어야 하는 세 상태를 관리합니다: flexlayout `Model`, `chartConfigs: Record<itemId, ChartSettings>`, `mapping: DataMapping`. 아이템 id는 `item-<type>-<n>`이며 탭의 `component`가 차트 타입입니다.
 - `visualization.tsx`가 `resolveItem` 결과를 `useMemo`로 계산해 `ITEM_COMPONENTS[type]`(차트는 공통 `ChartItem`, 위젯은 KPI/표/목표 진행 컴포넌트)에 넘깁니다. 차트 클릭(xAxis/yAxis/title/series) → `ItemOptionDialog` → 축·제목 다이얼로그 또는 `DataDialog`(`SlotEditor`)에서 슬롯과 표현 옵션을 수정 → `updateItemConfigBatch`.
+- 테마는 라이트가 기본입니다 (`<html>`에 `dark` 클래스 없음, flexlayout `light.css`, ECharts 기본 테마). `app.css`의 `.dark` 변수는 나중의 테마 토글을 위해 남겨 두었습니다. 차트 글자색은 `DEFAULT_TEXT_STYLE`/`DEFAULT_NAME_TEXT_STYLE`, 범주형 색은 `DEFAULT_COLORS`(브랜드 바이올렛 1번, 색각 이상 구분까지 검증한 순서 — 순서를 바꾸면 다시 검증)입니다. 다크 시절 저장된 기본 글자색 `#eeeeee`는 `loadSavedDashboard`가 불러올 때 현재 기본값으로 바꿉니다.
 - ECharts는 SSR에서 렌더하지 않습니다 (`echarts-for-react` default import가 서버에서는 모듈 객체로 들어와 오류). 새 화면에서 차트를 쓸 때는 마운트 후에만 렌더하세요 (`template-preview.tsx` 참고).
 - 저장: 페이지 `action`이 `dashboards` 테이블에 `layoutJson = model.toJson()`, `chartsJson = { version: 2, chartConfigs, mapping, dataTables, templateId }`를 저장합니다 — 원본 데이터셋이 `chartsJson`에 포함됩니다. `/visualization?dashboardId=…`는 `items/utils/savedDashboard.ts`의 `loadSavedDashboard`로 복원하며, 버전이 없는 v1 저장본(아이템마다 `dataMapping` 컬럼 목록)은 `{ column }` 참조로 자동 변환합니다. `saveDashboard`는 항상 insert만 합니다 (아직 update 경로 없음).
 

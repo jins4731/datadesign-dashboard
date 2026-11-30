@@ -9,7 +9,7 @@ import TemplatePreview from "../components/template-preview";
 import { downloadSampleExcel } from "../utils/sampleExcel";
 
 export function meta({}: Route.MetaArgs) {
-  return [{ title: "대시보드 템플릿" }];
+  return [{ title: "대시보드 템플릿 · Sheetboard" }];
 }
 
 export async function loader({ request }: Route.LoaderArgs) {

@@ -1,35 +1,25 @@
 import {
-  Form,
   isRouteErrorResponse,
-  Link,
   Links,
   Meta,
   Outlet,
   Scripts,
   ScrollRestoration,
-  useLoaderData,
 } from "react-router";
 
 import type { Route } from "./+types/root";
 import "./app.css";
-import { SidebarProvider, SidebarTrigger } from "./common/components/ui/sidebar";
-import { AppSidebar } from "./features/navigation/compoenets/app-sidebar";
 import { useState } from "react";
 import type { AggregationType, SortType } from "./engine/types/aggregation.types";
 import { ChartRegistryProvider } from "./features/datavisualization/context/ChartRegistryProvider";
 import { getOptionalUser } from "./server/auth.server";
-import { Button } from "./common/components/ui/button";
 
 export const links: Route.LinksFunction = () => [
-  { rel: "preconnect", href: "https://fonts.googleapis.com" },
-  {
-    rel: "preconnect",
-    href: "https://fonts.gstatic.com",
-    crossOrigin: "anonymous",
-  },
+  // 한글 본문 글꼴: Pretendard (라틴 문자도 포함). 사용하는 글자만 내려받는 dynamic subset 버전
+  { rel: "preconnect", href: "https://cdn.jsdelivr.net", crossOrigin: "anonymous" },
   {
     rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap",
+    href: "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css",
   },
 ];
 
@@ -38,24 +28,30 @@ export async function loader({ request }: Route.LoaderArgs) {
   return { user };
 }
 
+/** 페이지 공통 문서 틀. 화면 구성(랜딩 / 앱 사이드바 / 로그인)은 각 레이아웃 라우트가 담당 */
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko" className="dark">
+    <html lang="ko">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <Meta />
         <Links />
       </head>
-      <body className="h-screen overflow-hidden bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
-        <main className="h-full">
-          {children}
-        </main>
+      <body className="min-h-screen bg-background text-foreground antialiased">
+        {children}
         <ScrollRestoration />
         <Scripts />
       </body>
     </html>
   );
+}
+
+/** 하위 라우트에 전달되는 업로드 데이터 상태 (useOutletContext 로 사용) */
+export interface RootOutletContext {
+  addNode: ({ node }: { node: TableData }) => void;
+  deleteNode: ({ id, label, children }: { id: string; label: string; children: any[] }) => void;
+  dataTables: TableData[];
 }
 
 export interface ColumnNode {
@@ -80,8 +76,11 @@ export interface TableData {
   data: any[];
 }
 
+/**
+ * 업로드 데이터(dataTables)는 DB 가 아닌 여기 메모리에 보관합니다.
+ * 랜딩 ↔ 앱 화면을 클라이언트 이동하는 동안에도 유지되도록 레이아웃 라우트보다 위인 root 에 둡니다.
+ */
 export default function App() {
-  const { user } = useLoaderData<typeof loader>();
   const [dataTables, setDataTables] = useState<TableData[]>([]);
 
   const addNode = ({ node }: { node: TableData }) => {
@@ -119,46 +118,12 @@ export default function App() {
     }
   };
 
+  const context: RootOutletContext = { addNode, deleteNode, dataTables };
+
   return (
-    <SidebarProvider className="flex h-full overflow-hidden">
-      <AppSidebar dataTables={dataTables} deleteNode={deleteNode} />
-
-      <div className="flex flex-col flex-1 min-w-0">
-        <header className="flex items-center gap-3 h-10 px-4 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-          <SidebarTrigger />
-          <h1 className="text-sm font-semibold text-gray-700 dark:text-gray-200">
-            Excel BI Dashboard
-          </h1>
-
-          <div className="ml-auto flex items-center gap-3">
-            {user ? (
-              <>
-                <span className="text-xs text-muted-foreground hidden sm:block">
-                  {user.email}
-                </span>
-                <Form action="/auth/logout" method="post">
-                  <Button type="submit" variant="ghost" size="sm" className="h-7 text-xs">
-                    로그아웃
-                  </Button>
-                </Form>
-              </>
-            ) : (
-              <Button asChild variant="ghost" size="sm" className="h-7 text-xs">
-                <Link to="/auth/login">로그인</Link>
-              </Button>
-            )}
-          </div>
-        </header>
-
-        <main className="flex-1 p-2 min-w-0 overflow-hidden">
-          <div className="h-full min-w-0 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm p-2">
-            <ChartRegistryProvider>
-              <Outlet context={{ addNode, deleteNode, dataTables }} />
-            </ChartRegistryProvider>
-          </div>
-        </main>
-      </div>
-    </SidebarProvider>
+    <ChartRegistryProvider>
+      <Outlet context={context} />
+    </ChartRegistryProvider>
   );
 }
 

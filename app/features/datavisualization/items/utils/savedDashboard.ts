@@ -1,5 +1,10 @@
 import type { IJsonModel } from "flexlayout-react";
 import { createDefaultBind, createDefaultOptions } from "~/engine/resolve";
+import {
+  DEFAULT_NAME_TEXT_STYLE,
+  DEFAULT_TEXT_STYLE,
+  LEGACY_DARK_TEXT_COLORS,
+} from "~/engine/default/echart-options.defaults";
 import { ITEM_SPECS } from "~/engine/items/specs";
 import type { DimensionField, MeasureField } from "~/engine/types/aggregation.types";
 import { columnRef, sheetSourceKey, type DataMapping, type ItemBind } from "~/engine/types/binding.types";
@@ -78,14 +83,43 @@ function migrateLegacy(json: LegacyChartsJson): SavedChartsJson {
   return { version: 2, chartConfigs, mapping, dataTables, templateId: json.template?.templateId };
 }
 
-/** DB 에서 읽은 대시보드 → 화면 초기 상태 (v1 은 v2 로 변환) */
+const isLegacyDarkColor = (color: unknown) =>
+  typeof color === 'string' && LEGACY_DARK_TEXT_COLORS.includes(color.toLowerCase());
+
+/**
+ * 다크 테마 시절 저장된 기본 글자색(#eeeeee)을 현재 기본값으로 교체.
+ * 사용자가 직접 고른 다른 색은 그대로 둡니다.
+ */
+export function migrateDarkTextColors(options: EChartsOptions | undefined): EChartsOptions | undefined {
+  if (!options) return options;
+  const next = { ...options };
+  if (next.title?.textStyle && isLegacyDarkColor(next.title.textStyle.color)) {
+    next.title = { ...next.title, textStyle: { ...next.title.textStyle, color: DEFAULT_TEXT_STYLE.color } };
+  }
+  for (const axisKey of ['xAxis', 'yAxis'] as const) {
+    const axis = next[axisKey];
+    if (axis?.nameTextStyle && isLegacyDarkColor(axis.nameTextStyle.color)) {
+      next[axisKey] = { ...axis, nameTextStyle: { ...axis.nameTextStyle, color: DEFAULT_NAME_TEXT_STYLE.color } } as never;
+    }
+  }
+  return next;
+}
+
+/** DB 에서 읽은 대시보드 → 화면 초기 상태 (v1 은 v2 로 변환, 다크 테마 글자색 교체) */
 export function loadSavedDashboard(layoutJson: unknown, chartsJson: unknown) {
   const json = chartsJson as SavedChartsJson | LegacyChartsJson;
   const saved = 'version' in json && json.version === 2 ? json : migrateLegacy(json as LegacyChartsJson);
 
+  const chartConfigs: ChartConfigMap = Object.fromEntries(
+    Object.entries(saved.chartConfigs).map(([id, settings]) => [
+      id,
+      { ...settings, options: migrateDarkTextColors(settings.options) },
+    ]),
+  );
+
   const initial: DashboardInitial = {
     layoutJson: layoutJson as IJsonModel,
-    chartConfigs: saved.chartConfigs,
+    chartConfigs,
     mapping: saved.mapping,
   };
   return { initial, dataTables: saved.dataTables, templateId: saved.templateId };

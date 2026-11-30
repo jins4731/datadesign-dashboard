@@ -83,7 +83,7 @@ const TemplateParams = ({
     <section className="rounded-xl border bg-background p-4 shadow-sm">
       <div className="mb-3">
         <h3 className="flex items-center gap-1.5 font-medium">
-          <Target className="h-4 w-4 text-violet-400" />
+          <Target className="h-4 w-4 text-primary" />
           목표값 입력
         </h3>
         <p className="text-xs text-muted-foreground">
@@ -128,7 +128,7 @@ const TemplateParams = ({
                     className="h-8 text-right text-sm tabular-nums"
                   />
                   {isInvalid ? (
-                    <p className="text-right text-xs text-rose-400">숫자로 입력하세요</p>
+                    <p className="text-right text-xs text-rose-600">숫자로 입력하세요</p>
                   ) : (
                     enabled && (inputs[item.id]?.[param.key] ?? "").trim() === "" && (
                       <p className="text-right text-xs text-muted-foreground">비워 두면 대시보드에서 입력</p>

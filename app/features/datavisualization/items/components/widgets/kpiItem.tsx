@@ -14,14 +14,14 @@ function Sparkline({ values, compact }: { values: number[]; compact?: boolean })
 
   return (
     <svg viewBox="0 0 100 30" preserveAspectRatio="none" className={`w-full ${compact ? "h-5" : "h-10"}`} aria-hidden>
-      <polyline points={`0,30 ${points} 100,30`} fill="currentColor" className="text-violet-500/15" stroke="none" />
+      <polyline points={`0,30 ${points} 100,30`} fill="currentColor" className="text-primary/15" stroke="none" />
       <polyline
         points={points}
         fill="none"
         stroke="currentColor"
         strokeWidth={compact ? 1.5 : 2}
         vectorEffect="non-scaling-stroke"
-        className="text-violet-400"
+        className="text-primary"
       />
     </svg>
   );
@@ -48,7 +48,7 @@ const KpiItem = (props: ItemProps) => {
                 <div className={`flex items-center gap-1.5 ${compact ? "text-[9px]" : "text-xs"}`}>
                   <span
                     className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 font-medium ${
-                      kpi.trend.change >= 0 ? "bg-emerald-500/15 text-emerald-400" : "bg-rose-500/15 text-rose-400"
+                      kpi.trend.change >= 0 ? "bg-emerald-500/10 text-emerald-700" : "bg-rose-500/10 text-rose-600"
                     }`}
                   >
                     {kpi.trend.change >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}

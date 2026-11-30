@@ -2,39 +2,40 @@ import type { ActiveOption } from "~/features/datavisualization/pages/visualizat
 import type { ChartType } from "../types/chart-config.types";
 import type { PartialTextStyle, TextStyle } from "../types/echart-options.types";
 
+/** 라이트 테마(흰 배경) 기준 차트 글자색 */
 export const DEFAULT_TEXT_STYLE: TextStyle = {
-  color: '#eeeeee',
+  color: '#18181b',   // zinc-900
   fontWeight: 'bolder',
   fontFamily: 'sans-serif',
   fontSize: 18,
 };
 
 export const DEFAULT_NAME_TEXT_STYLE: PartialTextStyle = {
-  color: '#eeeeee',
+  color: '#52525b',   // zinc-600
   fontSize: 12
 };
 
-// export const DEFAULT_COLORS = [
-//   '#5470C6',
-//   '#91CC75',
-//   '#FAC858',
-//   '#EE6666',
-//   '#73C0DE',
-//   '#3BA272',
-//   '#FC8452',
-//   '#9A60B4',
-//   '#EA7CCC'
-// ];
+/**
+ * 다크 테마 시절 기본 글자색. 저장된 대시보드에 이 값이 남아 있으면 흰 배경에서 안 보이므로
+ * 불러올 때 현재 기본값으로 바꿉니다 (savedDashboard.ts).
+ */
+export const LEGACY_DARK_TEXT_COLORS = ['#eeeeee'];
+
+/**
+ * 범주형 팔레트 (흰 배경 기준). 브랜드 색 바이올렛을 1번에 두고,
+ * 색각 이상(CVD)·일반 시각 모두 인접 색이 구분되도록 순서를 검증한 값입니다 (dataviz validate_palette, light).
+ * 주황·청록·노랑·분홍은 흰 배경 대비가 3:1 미만이라 파이 라벨 등 텍스트 표시를 함께 유지합니다.
+ * 순서를 바꾸면 다시 검증하세요: 바이올렛 바로 옆에 파랑을 두면 구분이 안 됩니다.
+ */
 export const DEFAULT_COLORS = [
-  '#A78BFA', // violet-400
-  '#8B5CF6', // violet-500
-  '#7C3AED', // violet-600
-  '#6D28D9', // violet-700
-  '#5B21B6', // violet-800
-  '#4C1D95', // violet-900
-  '#C4B5FD', // violet-300
-  '#DDD6FE', // violet-200
-  '#EDE9FE', // violet-100
+  '#6a4ce2', // violet
+  '#f47230', // orange
+  '#257de0', // blue
+  '#00b894', // aqua
+  '#f2a600', // yellow
+  '#ee7fac', // magenta
+  '#008a17', // green
+  '#ec4647', // red
 ];
 
 export const CHART_OPTION_SUPPORT: Record<ChartType, ActiveOption['componentType'][]> = {

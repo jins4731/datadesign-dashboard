@@ -34,7 +34,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
 export function meta({ data }: Route.MetaArgs) {
   const template = getTemplate(data?.templateId);
-  return [{ title: template ? `${template.name} · 데이터 연결` : "데이터 연결" }];
+  return [{ title: `${template ? `${template.name} · ` : ""}데이터 연결 · Sheetboard` }];
 }
 
 const TemplateMappingPage = ({ loaderData }: Route.ComponentProps) => {
@@ -180,7 +180,7 @@ const TemplateMappingPage = ({ loaderData }: Route.ComponentProps) => {
                               {role.type === "number" ? "숫자" : "텍스트"}
                             </span>
                             {role.required
-                              ? <span className="text-[10px] text-violet-400">필수</span>
+                              ? <span className="text-[10px] text-primary">필수</span>
                               : <span className="text-[10px] text-muted-foreground">선택</span>}
                           </div>
                           {role.description && (
@@ -271,7 +271,7 @@ const TemplateMappingPage = ({ loaderData }: Route.ComponentProps) => {
             <p className="text-center text-xs text-muted-foreground">필수 항목을 모두 연결해야 합니다.</p>
           )}
           {complete && invalidParams.size > 0 && (
-            <p className="text-center text-xs text-rose-400">목표값을 숫자로 입력하세요.</p>
+            <p className="text-center text-xs text-rose-600">목표값을 숫자로 입력하세요.</p>
           )}
         </aside>
       </div>

@@ -4,12 +4,12 @@ import { createSupabaseServerClient } from '~/server/supabase.server';
 import { Button } from '~/common/components/ui/button';
 import { Input } from '~/common/components/ui/input';
 import { Label } from '~/common/components/ui/label';
-import { BarChart3 } from 'lucide-react';
+import { BrandMark } from '~/features/marketing/components/brand';
 
 export async function loader({ request }: Route.LoaderArgs) {
   const { supabase } = createSupabaseServerClient(request);
   const { data: { user } } = await supabase.auth.getUser();
-  if (user) throw redirect('/');
+  if (user) throw redirect('/app');
   return null;
 }
 
@@ -49,10 +49,10 @@ export default function Signup() {
 
         {/* Brand */}
         <div className="flex flex-col items-center gap-3">
-          <div className="flex items-center justify-center w-12 h-12 rounded-2xl bg-primary">
-            <BarChart3 className="h-6 w-6 text-primary-foreground" />
-          </div>
-          <h1 className="text-lg font-bold tracking-tight">Excel BI Dashboard</h1>
+          <Link to="/" className="flex flex-col items-center gap-3" aria-label="Sheetboard 소개 페이지로">
+            <BrandMark className="h-12 w-12" />
+            <h1 className="text-lg font-bold tracking-tight">Sheetboard</h1>
+          </Link>
         </div>
 
         {/* Card */}

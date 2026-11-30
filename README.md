@@ -1,4 +1,4 @@
-# 📊 Self-Service BI Dashboard Builder
+# 📊 Sheetboard
 
 Excel 데이터를 기반으로 Dataset을 생성하고,
 사용자가 직접 분석 화면을 구성할 수 있는 **Self-Service BI Platform**입니다.
