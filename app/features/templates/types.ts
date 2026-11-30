@@ -65,8 +65,13 @@ export interface DashboardTemplate {
   layout: LayoutSpec[];
 }
 
+/** 아이템 id → 직접 입력 값(예: { target: 5000000 }). 템플릿 기본값을 덮어씀 */
+export type TemplateParamValues = Record<string, Record<string, number | null>>;
+
 /** 템플릿 적용 정보. 매핑 화면 → /visualization 으로 전달됩니다. */
 export interface TemplateSelection {
   templateId: string;
   mapping: DataMapping;
+  /** 매핑 화면에서 입력한 목표값 등 */
+  params?: TemplateParamValues;
 }

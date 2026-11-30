@@ -70,7 +70,7 @@ const Visualization = () => {
     const selection = (location.state as { template?: TemplateSelection } | null)?.template;
     const template = getTemplate(selection?.templateId);
     if (template && selection) {
-      const { initial } = instantiateTemplate(template, selection.mapping, contextDataTables);
+      const { initial } = instantiateTemplate(template, selection.mapping, contextDataTables, selection.params);
       return { initial, dataTables: undefined, templateId: template.id };
     }
     return { initial: undefined, dataTables: undefined, templateId: undefined };
