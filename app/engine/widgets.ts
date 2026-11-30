@@ -6,6 +6,7 @@ import type { DateGrain, DimensionField, MeasureField } from "./types/aggregatio
 import type { ResolvedChartConfig } from "./types/chart-config.types";
 import { groupBy } from "./utils/group-by";
 import { aggregate } from "./utils/aggregate";
+import { aggregateRows } from "./utils/aggregateRows";
 
 const keyOf = (f: { label?: string; field: string }) => f.label ?? f.field;
 
@@ -27,13 +28,9 @@ function aggregateTotal(data: any[], measures: MeasureField[]) {
   return row ?? {};
 }
 
-/** 차원별 집계 (날짜 차원은 시간 순 정렬) */
-function aggregateBy(data: any[], dimensions: DimensionField[], measures: MeasureField[]) {
-  const rows = aggregate(groupBy(data, dimensions), dimensions, measures);
-  const dateDim = dimensions.find((d) => d.grain);
-  if (dateDim) rows.sort((a, b) => String(a[keyOf(dateDim)]).localeCompare(String(b[keyOf(dateDim)])));
-  return rows;
-}
+/** 차원별 집계 (날짜 차원은 시간 순 정렬 + 표시용 라벨, 차트와 같은 함수) */
+const aggregateBy = (data: any[], dimensions: DimensionField[], measures: MeasureField[]) =>
+  aggregateRows(data, dimensions, measures);
 
 // ─── KPI ────────────────────────────────────────────────────────
 export interface KpiResult {
