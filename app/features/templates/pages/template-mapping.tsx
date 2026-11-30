@@ -15,9 +15,10 @@ import type { TableData } from "~/root";
 import type { Route } from "./+types/template-mapping";
 import { getTemplate } from "../data/templates";
 import TemplatePreview from "../components/template-preview";
-import { autoMap, autoMapFields, isMappingComplete } from "../utils/autoMap";
+import { autoMap, autoMapColumns, isMappingComplete } from "../utils/autoMap";
 import { isItemResolvable } from "../utils/instantiate";
-import type { TemplateMapping, TemplateSelection } from "../types";
+import type { TemplateSelection } from "../types";
+import type { DataMapping } from "~/engine/types/binding.types";
 
 // Radix Select 는 빈 문자열 value 를 허용하지 않으므로 "선택 안 함" 표시용 값
 const NONE = "__none__";
@@ -39,11 +40,13 @@ const TemplateMappingPage = ({ loaderData }: Route.ComponentProps) => {
   const { dataTables } = useOutletContext<{ dataTables: TableData[] }>();
   const navigate = useNavigate();
 
-  const [mapping, setMapping] = useState<TemplateMapping>(() => autoMap(template, dataTables));
+  const [mapping, setMapping] = useState<DataMapping>(() => autoMap(template, dataTables));
 
   const enabledItems = useMemo(
-    () => new Set(template.items.filter((i) => isItemResolvable(i, mapping)).map((i) => i.id)),
-    [template, mapping],
+    () => new Set(
+      template.items.filter((i) => isItemResolvable(template, i, mapping, dataTables)).map((i) => i.id),
+    ),
+    [template, mapping, dataTables],
   );
   const complete = isMappingComplete(template, mapping);
 
@@ -53,18 +56,21 @@ const TemplateMappingPage = ({ loaderData }: Route.ComponentProps) => {
     // 시트를 바꾸면 해당 시트 기준으로 컬럼을 다시 자동 매핑
     setMapping((prev) => ({
       ...prev,
-      [sourceKey]: { tableId, fields: autoMapFields(source.fields, table) },
+      sources: { ...prev.sources, [sourceKey]: { tableId, columns: autoMapColumns(source.roles, table) } },
     }));
   };
 
-  const setField = (sourceKey: string, fieldKey: string, column: string) => {
-    setMapping((prev) => ({
-      ...prev,
-      [sourceKey]: {
-        ...prev[sourceKey],
-        fields: { ...prev[sourceKey].fields, [fieldKey]: column === NONE ? null : column },
-      },
-    }));
+  const setRoleColumn = (sourceKey: string, roleKey: string, column: string) => {
+    setMapping((prev) => {
+      const current = prev.sources[sourceKey];
+      return {
+        ...prev,
+        sources: {
+          ...prev.sources,
+          [sourceKey]: { ...current, columns: { ...current.columns, [roleKey]: column === NONE ? null : column } },
+        },
+      };
+    });
   };
 
   const apply = () => {
@@ -104,11 +110,11 @@ const TemplateMappingPage = ({ loaderData }: Route.ComponentProps) => {
         </Button>
       </div>
 
-      <div className="grid min-h-0 grid-cols-1 gap-4 lg:grid-cols-[1fr_340px]">
+      <div className="grid min-h-0 grid-cols-1 gap-4 lg:grid-cols-[1fr_460px]">
         {/* 매핑 설정 */}
         <div className="space-y-4">
           {template.sources.map((source) => {
-            const sourceMapping = mapping[source.key];
+            const sourceMapping = mapping.sources[source.key];
             const table = dataTables.find((dt) => dt.table.id === sourceMapping?.tableId)?.table;
 
             return (
@@ -140,25 +146,25 @@ const TemplateMappingPage = ({ loaderData }: Route.ComponentProps) => {
                 </div>
 
                 <div className="divide-y rounded-lg border">
-                  {source.fields.map((field) => {
-                    const candidates = table?.children.filter((c) => c.type === field.type) ?? [];
-                    const value = sourceMapping?.fields[field.key] ?? null;
-                    const missing = field.required && !value;
+                  {source.roles.map((role) => {
+                    const candidates = table?.children.filter((c) => c.type === role.type) ?? [];
+                    const value = sourceMapping?.columns[role.key] ?? null;
+                    const missing = role.required && !value;
 
                     return (
-                      <div key={field.key} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5">
+                      <div key={role.key} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5">
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 text-sm">
-                            <span className="font-medium">{field.label}</span>
+                            <span className="font-medium">{role.label}</span>
                             <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                              {field.type === "number" ? "숫자" : "텍스트"}
+                              {role.type === "number" ? "숫자" : "텍스트"}
                             </span>
-                            {field.required
+                            {role.required
                               ? <span className="text-[10px] text-violet-400">필수</span>
                               : <span className="text-[10px] text-muted-foreground">선택</span>}
                           </div>
-                          {field.description && (
-                            <p className="text-xs text-muted-foreground">{field.description}</p>
+                          {role.description && (
+                            <p className="text-xs text-muted-foreground">{role.description}</p>
                           )}
                         </div>
 
@@ -167,7 +173,7 @@ const TemplateMappingPage = ({ loaderData }: Route.ComponentProps) => {
                           {value && <Check className="h-4 w-4 text-emerald-500" aria-label="연결됨" />}
                           <Select
                             value={value ?? NONE}
-                            onValueChange={(v) => setField(source.key, field.key, v)}
+                            onValueChange={(v) => setRoleColumn(source.key, role.key, v)}
                             disabled={!table}
                           >
                             <SelectTrigger className="h-8 w-[200px] text-xs">
@@ -188,7 +194,7 @@ const TemplateMappingPage = ({ loaderData }: Route.ComponentProps) => {
                   })}
                 </div>
 
-                {table && source.fields.some((f) => !table.children.some((c) => c.type === f.type)) && (
+                {table && source.roles.some((f) => !table.children.some((c) => c.type === f.type)) && (
                   <p className="mt-2 text-xs text-amber-500">
                     이 시트에 일부 타입의 컬럼이 없습니다. 업로드 화면에서 컬럼 타입(숫자/텍스트)을 확인하세요.
                   </p>
@@ -201,8 +207,8 @@ const TemplateMappingPage = ({ loaderData }: Route.ComponentProps) => {
         {/* 미리보기 & 적용 */}
         <aside className="space-y-3 lg:sticky lg:top-0 lg:self-start">
           <div className="rounded-xl border bg-background p-4 shadow-sm">
-            <h3 className="mb-2 text-sm font-medium">미리보기</h3>
-            <TemplatePreview template={template} enabled={enabledItems} className="h-48" />
+            <h3 className="mb-2 text-sm font-medium">미리보기 <span className="font-normal text-muted-foreground">· 내 데이터</span></h3>
+            <TemplatePreview template={template} mapping={mapping} dataTables={dataTables} className="h-80" />
             <ul className="mt-3 space-y-1 text-xs">
               {template.items.map((item) => {
                 const ok = enabledItems.has(item.id);

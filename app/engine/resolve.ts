@@ -1,0 +1,112 @@
+import type { TableData, TableNode } from "~/root";
+import { DEFAULT_COLORS } from "./default/echart-options.defaults";
+import { acceptsType, ITEM_SPECS } from "./items/specs";
+import type { DimensionField, MeasureField } from "./types/aggregation.types";
+import { columnRef, isRoleRef, type DataMapping, type FieldRef, type ItemBind, type SourceBinding } from "./types/binding.types";
+import type { ChartSettings, ChartType, ResolvedChartConfig } from "./types/chart-config.types";
+import { createAxisChartOptions } from "./charts/axisChart";
+import { createPieChartOptions } from "./charts/pieChart";
+
+export type ResolveResult =
+  | { ok: true; table: TableNode; data: any[]; config: ResolvedChartConfig }
+  | { ok: false; reason: 'no-table' | 'missing-slot'; missingSlots: string[] };
+
+/** 참조를 실제 컬럼명으로. 역할이면 소스의 매핑을, 컬럼이면 그대로 사용 */
+export function resolveColumn(ref: FieldRef, source: SourceBinding | undefined): string | null {
+  if (isRoleRef(ref)) return source?.columns[ref.role] ?? null;
+  return ref.column;
+}
+
+/**
+ * 아이템 설정(슬롯) + 매핑 + 업로드 데이터 → 엔진 입력.
+ * 화면에 그릴 때마다 호출되므로 매핑만 바꾸면 모든 아이템이 새 컬럼/시트로 다시 그려집니다.
+ */
+export function resolveItem(
+  settings: ChartSettings,
+  mapping: DataMapping,
+  dataTables: TableData[],
+): ResolveResult {
+  const source = mapping.sources[settings.source];
+  const dataTable = source?.tableId
+    ? dataTables.find((dt) => dt.table.id === source.tableId)
+    : undefined;
+  if (!dataTable) return { ok: false, reason: 'no-table', missingSlots: [] };
+
+  const { table } = dataTable;
+  const columnTypes = new Map(table.children.map((c) => [c.label, c.type]));
+  const dimensions: DimensionField[] = [];
+  const measures: MeasureField[] = [];
+  const missingSlots: string[] = [];
+  const usedKeys = new Set<string>();
+
+  for (const slot of ITEM_SPECS[settings.type].slots) {
+    const values = (settings.bind[slot.key] ?? [])
+      .map((value) => ({ value, column: resolveColumn(value.ref, source) }))
+      .filter((v): v is { value: typeof v.value; column: string } => {
+        const type = v.column ? columnTypes.get(v.column) : undefined;
+        return type !== undefined && acceptsType(slot.kind, type);
+      });
+
+    if (values.length === 0) {
+      if (slot.required) missingSlots.push(slot.label);
+      continue;
+    }
+
+    for (const { value, column } of slot.multiple ? values : values.slice(0, 1)) {
+      if (slot.kind === 'dimension') {
+        usedKeys.add(column);
+        dimensions.push({ field: column, label: column, parentId: table.id, sort: value.sort ?? 'asc', isSelected: true });
+      } else {
+        const agg = value.agg ?? 'sum';
+        // 같은 컬럼을 다른 집계로 두 번 쓰면 집계 결과 키가 겹치므로 라벨을 구분
+        const label = usedKeys.has(column) ? `${column} (${agg})` : column;
+        usedKeys.add(label);
+        measures.push({
+          field: column,
+          label,
+          agg,
+          parentId: table.id,
+          digits: value.digits ?? 2,
+          color: value.color ?? DEFAULT_COLORS[measures.length % DEFAULT_COLORS.length],
+          isSelected: true,
+        });
+      }
+    }
+  }
+
+  if (missingSlots.length > 0) return { ok: false, reason: 'missing-slot', missingSlots };
+
+  return {
+    ok: true,
+    table,
+    data: dataTable.data,
+    config: { dataMapping: { dimensions, measures }, options: settings.options },
+  };
+}
+
+/** 템플릿 없이 아이템을 추가할 때의 기본 슬롯: 첫 텍스트 컬럼 → 차원, 첫 숫자 컬럼 → 값 */
+export function createDefaultBind(type: ChartType, table: TableNode | undefined): ItemBind {
+  const bind: ItemBind = {};
+  if (!table) return bind;
+
+  const firstText = table.children.find((c) => c.type === 'string') ?? table.children[0];
+  const firstNumber = table.children.find((c) => c.type === 'number');
+
+  for (const slot of ITEM_SPECS[type].slots) {
+    if (slot.kind === 'dimension' && firstText) {
+      bind[slot.key] = [{ ref: columnRef(firstText.label), sort: 'asc' }];
+    }
+    if (slot.kind === 'measure' && firstNumber) {
+      bind[slot.key] = [{ ref: columnRef(firstNumber.label), agg: 'sum', digits: 2, color: DEFAULT_COLORS[0] }];
+    }
+  }
+  return bind;
+}
+
+export function createDefaultOptions(type: ChartType) {
+  return type === 'pie' ? createPieChartOptions() : createAxisChartOptions(type);
+}
+
+export function createChartSettings(type: ChartType, source: string, bind: ItemBind = {}): ChartSettings {
+  return { type, source, bind, options: createDefaultOptions(type) };
+}

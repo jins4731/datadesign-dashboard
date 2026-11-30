@@ -1,6 +1,6 @@
 import { DEFAULT_NAME_TEXT_STYLE, DEFAULT_TEXT_STYLE } from "../default/echart-options.defaults";
 import type { AggregatedRow } from "../types/aggregation.types";
-import type { ChartSettings, EChartsOptions } from "../types/chart-config.types";
+import type { EChartsOptions, ResolvedChartConfig } from "../types/chart-config.types";
 import type { Series, Tooltip, Xaxis, Yaxis } from "../types/echart-options.types";
 
 type AxisChartType = 'bar' | 'line' | 'scatter';
@@ -8,7 +8,7 @@ type AxisChartType = 'bar' | 'line' | 'scatter';
 export function buildAxisChart(
   type: AxisChartType,
   aggregated: AggregatedRow[],
-  config: ChartSettings
+  config: ResolvedChartConfig
 ): EChartsOptions {
   const { dataMapping, options } = config;
   const selectedDimensions = dataMapping.dimensions.filter(d => d.isSelected);
@@ -64,11 +64,8 @@ export function buildAxisChart(
   return { dataset, title, xAxis, yAxis, series, tooltip, legend };
 }
 
-export function createAxisChartSettings(type: AxisChartType): ChartSettings {
+export function createAxisChartOptions(type: AxisChartType): EChartsOptions {
   return {
-    type,
-    dataMapping: { dimensions: [], measures: [] },
-    options: {
       title: {
         text: `${type} Chart`,
         textStyle: { ...DEFAULT_TEXT_STYLE },
@@ -93,6 +90,5 @@ export function createAxisChartSettings(type: AxisChartType): ChartSettings {
       series: [],
       legend: { show: true },
       tooltip: { trigger: 'axis' }
-    }
   };
 }

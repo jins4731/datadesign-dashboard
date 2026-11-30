@@ -1,0 +1,92 @@
+import type { IJsonModel } from "flexlayout-react";
+import { createDefaultBind, createDefaultOptions } from "~/engine/resolve";
+import { ITEM_SPECS } from "~/engine/items/specs";
+import type { DimensionField, MeasureField } from "~/engine/types/aggregation.types";
+import { columnRef, sheetSourceKey, type DataMapping, type ItemBind } from "~/engine/types/binding.types";
+import type { ChartType, EChartsOptions } from "~/engine/types/chart-config.types";
+import type { TableData } from "~/root";
+import type { ChartConfigMap, DashboardInitial } from "../hook/useLayoutItems";
+
+/** dashboards.charts_json 저장 형태 (v2: 슬롯 + 매핑) */
+export interface SavedChartsJson {
+  version: 2;
+  chartConfigs: ChartConfigMap;
+  mapping: DataMapping;
+  dataTables: TableData[];
+  templateId?: string;
+}
+
+/** v1: 아이템마다 실제 컬럼 목록(dataMapping)을 갖던 형태 */
+interface LegacyChartConfig {
+  type: ChartType;
+  tableId?: string;
+  dataMapping?: { dimensions?: DimensionField[]; measures?: MeasureField[] };
+  options?: EChartsOptions;
+}
+
+interface LegacyChartsJson {
+  chartConfigs?: Record<string, LegacyChartConfig>;
+  dataTables?: TableData[];
+  template?: { templateId?: string };
+}
+
+/** v1 아이템 설정 → 실제 컬럼을 직접 참조하는 슬롯 */
+function legacyToBind(config: LegacyChartConfig, tableData: TableData | undefined): ItemBind {
+  const dims = (config.dataMapping?.dimensions ?? []).filter((d) => d.isSelected);
+  const meas = (config.dataMapping?.measures ?? []).filter((m) => m.isSelected);
+  if (dims.length === 0 && meas.length === 0) return createDefaultBind(config.type, tableData?.table);
+
+  const bind: ItemBind = {};
+  for (const slot of ITEM_SPECS[config.type].slots) {
+    if (slot.kind === 'dimension' && dims[0]) {
+      bind[slot.key] = [{ ref: columnRef(dims[0].field), sort: dims[0].sort ?? 'asc' }];
+    }
+    if (slot.kind === 'measure' && meas.length > 0) {
+      bind[slot.key] = (slot.multiple ? meas : meas.slice(0, 1)).map((m) => ({
+        ref: columnRef(m.field),
+        agg: m.agg,
+        color: m.color,
+        digits: m.digits,
+      }));
+    }
+  }
+  return bind;
+}
+
+function migrateLegacy(json: LegacyChartsJson): SavedChartsJson {
+  const dataTables = json.dataTables ?? [];
+  // v1 은 tableId 가 없으면 화면에서 선택된 테이블(처음 열 때는 첫 번째)을 사용했다
+  const defaultTableId = dataTables[0]?.table.id;
+  const mapping: DataMapping = { sources: {} };
+  const chartConfigs: ChartConfigMap = {};
+
+  for (const [id, config] of Object.entries(json.chartConfigs ?? {})) {
+    const tableId = config.tableId ?? defaultTableId;
+    if (!tableId) continue;
+    const source = sheetSourceKey(tableId);
+    mapping.sources[source] ??= { tableId, columns: {} };
+
+    chartConfigs[id] = {
+      type: config.type,
+      source,
+      bind: legacyToBind(config, dataTables.find((dt) => dt.table.id === tableId)),
+      // 저장본에 빠진 옵션 키가 있어도 차트 빌더가 동작하도록 기본값 위에 덮어씀
+      options: { ...createDefaultOptions(config.type), ...config.options },
+    };
+  }
+
+  return { version: 2, chartConfigs, mapping, dataTables, templateId: json.template?.templateId };
+}
+
+/** DB 에서 읽은 대시보드 → 화면 초기 상태 (v1 은 v2 로 변환) */
+export function loadSavedDashboard(layoutJson: unknown, chartsJson: unknown) {
+  const json = chartsJson as SavedChartsJson | LegacyChartsJson;
+  const saved = 'version' in json && json.version === 2 ? json : migrateLegacy(json as LegacyChartsJson);
+
+  const initial: DashboardInitial = {
+    layoutJson: layoutJson as IJsonModel,
+    chartConfigs: saved.chartConfigs,
+    mapping: saved.mapping,
+  };
+  return { initial, dataTables: saved.dataTables, templateId: saved.templateId };
+}

@@ -1,37 +1,48 @@
-import type { AggregationType } from "~/engine/types/aggregation.types";
+import type { DataMapping, ItemBind } from "~/engine/types/binding.types";
 import type { ChartType } from "~/engine/types/chart-config.types";
 
-/** 템플릿이 요구하는 컬럼 역할 (예: "매출액"). 사용자가 실제 컬럼에 매핑합니다. */
-export interface TemplateField {
+/**
+ * 샘플 데이터 생성 규칙 (갤러리 미리보기 · 샘플 엑셀용)
+ * - values: 목록에서 무작위 선택. sequential 이면 행 순서대로 고르게 배분 (기간 등)
+ * - range:  범위 안의 무작위 숫자
+ */
+export type RoleSample =
+  | { values: string[]; sequential?: boolean }
+  | { range: [number, number]; integer?: boolean };
+
+/** 역할: 템플릿 속 빈칸 (예: 「매출액」). 사용자가 실제 컬럼에 연결합니다. */
+export interface TemplateRole {
   key: string;
   label: string;
-  /** 매핑 가능한 컬럼 타입 (ColumnNode.type) */
+  /** 연결 가능한 컬럼 타입 (ColumnNode.type) */
   type: 'number' | 'string';
   required: boolean;
   description?: string;
   /** 자동 매핑 시 컬럼명에서 찾을 키워드 */
   hints?: string[];
+  /** 샘플 데이터 생성 규칙. 샘플 시트의 컬럼명은 label 을 사용 */
+  sample: RoleSample;
 }
 
-/** 템플릿이 요구하는 데이터셋 (업로드한 시트 하나에 매핑) */
+/** 템플릿이 요구하는 데이터 시트 하나. 한 아이템이 쓰는 역할들은 같은 시트 안에 있어야 합니다. */
 export interface TemplateSource {
   key: string;
   label: string;
   description?: string;
   /** 자동 매핑 시 시트명에서 찾을 키워드 */
   hints?: string[];
-  fields: TemplateField[];
+  roles: TemplateRole[];
 }
 
-/** 템플릿 안의 차트 아이템. dimensions/measures 는 실제 컬럼이 아닌 역할 key 를 참조합니다. */
+/** 템플릿 안의 아이템: 아이템 종류의 슬롯에 역할을 연결 (bind) */
 export interface TemplateItem {
   /** flexlayout 탭 id. 대시보드에서 아이템 추가 시 번호가 이어지도록 `item-<type>-<n>` 형식 사용 */
   id: string;
   type: ChartType;
   title: string;
   source: string;
-  dimensions: string[];
-  measures: { field: string; agg: AggregationType }[];
+  /** 슬롯 key(ITEM_SPECS) → 역할 참조 */
+  bind: ItemBind;
 }
 
 /**
@@ -50,14 +61,8 @@ export interface DashboardTemplate {
   layout: LayoutSpec[];
 }
 
-/** 소스 key → { 선택한 시트, 역할 key → 실제 컬럼 label } */
-export type TemplateMapping = Record<string, {
-  tableId: string | null;
-  fields: Record<string, string | null>;
-}>;
-
-/** 템플릿 적용 정보. /visualization 으로 전달되고 대시보드 저장 시 chartsJson.template 에 보관됩니다. */
+/** 템플릿 적용 정보. 매핑 화면 → /visualization 으로 전달됩니다. */
 export interface TemplateSelection {
   templateId: string;
-  mapping: TemplateMapping;
+  mapping: DataMapping;
 }

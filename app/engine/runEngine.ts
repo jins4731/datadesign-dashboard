@@ -1,23 +1,14 @@
-import type { TableNode } from "~/root";
-import type { ChartSettings, ChartType, EChartsOptions } from "./types/chart-config.types";
-import { binding } from "./utils/binding";
+import type { ChartType, EChartsOptions, ResolvedChartConfig } from "./types/chart-config.types";
 import { groupBy } from "./utils/group-by";
 import { aggregate } from "./utils/aggregate";
 import { buildEChartsOptions } from "./charts/buildEChartsOptions";
-import { createAxisChartSettings } from "./charts/axisChart";
-import { createPieChartSettings } from "./charts/pieChart";
 
-export function runEngine(rawData: any[], table: TableNode, config: ChartSettings): EChartsOptions {
-  const boundConfig = binding(table, config);
-  const { dataMapping } = boundConfig;
+/** 원본 행 + 실제 컬럼으로 해석된 설정(resolveItem 결과) → ECharts 옵션 */
+export function runEngine(rawData: any[], type: ChartType, config: ResolvedChartConfig): EChartsOptions {
+  const { dataMapping } = config;
 
   const grouped = groupBy(rawData, dataMapping.dimensions);
   const aggregated = aggregate(grouped, dataMapping.dimensions, dataMapping.measures);
 
-  return buildEChartsOptions(config.type, aggregated, boundConfig);
-}
-
-export function createChartSettings(type: ChartType): ChartSettings {
-  if (type === 'pie') return createPieChartSettings();
-  return createAxisChartSettings(type);
+  return buildEChartsOptions(type, aggregated, config);
 }

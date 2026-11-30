@@ -51,13 +51,13 @@ const TemplateGallery = () => {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {TEMPLATES.map((template) => {
-          const requiredFields = template.sources.flatMap((s) => s.fields.filter((f) => f.required));
+          const requiredFields = template.sources.flatMap((s) => s.roles.filter((r) => r.required));
           return (
             <div
               key={template.id}
               className="flex flex-col gap-3 rounded-xl border bg-background p-4 shadow-sm"
             >
-              <TemplatePreview template={template} />
+              <TemplatePreview template={template} className="h-56" />
 
               <div className="flex-1 space-y-1">
                 <div className="flex items-center gap-2">
