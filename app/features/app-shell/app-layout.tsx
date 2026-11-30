@@ -6,6 +6,7 @@ import { BrandMark } from "~/features/marketing/components/brand";
 import { requireUser } from "~/server/auth.server";
 import type { RootOutletContext } from "~/root";
 import type { Route } from "./+types/app-layout";
+import { HEADER_SLOT_ID } from "./useHeaderSlot";
 
 /** 앱 화면(대시보드·업로드·템플릿)은 모두 로그인이 필요하므로 레이아웃에서 한 번에 확인 */
 export async function loader({ request }: Route.LoaderArgs) {
@@ -25,13 +26,16 @@ export default function AppLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-12 items-center gap-3 border-b bg-background px-4">
           <SidebarTrigger />
-          <Link to="/app" className="flex items-center gap-2" aria-label="Sheetboard 홈">
+          <Link to="/app" className="flex shrink-0 items-center gap-2" aria-label="Sheetboard 홈">
             <BrandMark className="h-6 w-6" />
             <span className="text-sm font-semibold">Sheetboard</span>
           </Link>
 
-          <div className="ml-auto flex items-center gap-3">
-            <span className="hidden text-xs text-muted-foreground sm:block">{email}</span>
+          {/* 페이지별 도구(예: 대시보드의 데이터 선택·항목 추가·저장)가 들어오는 자리. useHeaderSlot + createPortal 로 채움 */}
+          <div id={HEADER_SLOT_ID} className="flex min-w-0 flex-1 items-center gap-2" />
+
+          <div className="flex shrink-0 items-center gap-3">
+            <span className="hidden text-xs text-muted-foreground xl:block">{email}</span>
             <Form action="/auth/logout" method="post">
               <Button type="submit" variant="ghost" size="sm" className="h-8 text-xs">
                 로그아웃
