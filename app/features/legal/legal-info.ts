@@ -6,11 +6,11 @@
 export const LEGAL_INFO = {
   serviceName: "Sheetboard",
   /** 운영 주체 (회사명 또는 개인 운영자명) */
-  operatorName: null as string | null,
+  operatorName: "진승연" as string | null,
   /** 대표자 성명 (사업자인 경우) */
   representative: null as string | null,
   /** 문의·권리 행사 요청을 받을 이메일 */
-  contactEmail: null as string | null,
+  contactEmail: "jins4731@gmail.com" as string | null,
   /** 개인정보 보호책임자 성명(또는 직책) */
   privacyOfficerName: null as string | null,
   /** 개인정보 보호책임자 연락처 (이메일 또는 전화) */
