@@ -1,113 +1,80 @@
-import { type ChartSettings, type EChartsOptions, type ChartType } from "~/engine/types/chart-config.types";
-import xAxisDialog from "./xAxisDialog";
+import { useState } from "react";
 import { DialogClose, DialogFooter, DialogHeader, DialogTitle } from "~/common/components/ui/dialog";
 import { Button } from "~/common/components/ui/button";
-import type { ActiveOption, getItemConfigFn, updateItemConfigBatchFn, UpdateItemConfigFn } from "~/features/datavisualization/pages/visualization";
-import { useState } from "react";
-import type { DimensionField, MeasureField } from "~/engine/types/aggregation.types";
-import yAxisDialog from "./yAxisDialog";
+import type { ChartSettings, ChartType, EChartsOptions } from "~/engine/types/chart-config.types";
+import type { ItemBind } from "~/engine/types/binding.types";
+import type { ActiveOption } from "~/features/datavisualization/pages/visualization";
+import { CHART_OPTION_SUPPORT } from "~/engine/default/echart-options.defaults";
+import XAxisDialog from "./xAxisDialog";
+import YAxisDialog from "./yAxisDialog";
 import TitleDialog from "./titleDialog";
-import { CHART_OPTION_SUPPORT, SERIES_DIALOG_MAP } from "~/engine/default/echart-options.defaults";
+import DataDialog from "./dataDialog";
+import type { SlotEditorContext } from "./slotEditor";
 
+/** 다이얼로그에서 편집하는 값 (적용 시 아이템 설정에 병합) */
 export type optionConfig = {
-  dataMapping?: {
-    dimensions?: DimensionField[];
-    measures?: MeasureField[];
-  };
-  options?: Record<string, any>;
-  type?: ChartType;
+  type: ChartType;
+  bind: ItemBind;
+  options?: EChartsOptions;
+};
+
+export interface OptionDialogProps {
+  config: optionConfig;
+  setConfig: React.Dispatch<React.SetStateAction<optionConfig>>;
+  context: SlotEditorContext;
+}
+
+const DIALOGS: Record<string, React.FC<OptionDialogProps>> = {
+  xAxis: XAxisDialog,
+  yAxis: YAxisDialog,
+  title: TitleDialog,
+  series: DataDialog,
 };
 
 const ItemOptionDialog = ({
   activeOption,
-  getItemConfig,
-  updateItemConfigBatch,
-  close
+  settings,
+  context,
+  onApply,
+  close,
 }: {
-  activeOption: ActiveOption | null;
-  getItemConfig: getItemConfigFn;
-  updateItemConfigBatch: updateItemConfigBatchFn;
+  activeOption: ActiveOption;
+  settings: ChartSettings;
+  context: SlotEditorContext;
+  onApply: (next: Pick<ChartSettings, "bind" | "options">) => void;
   close: () => void;
 }) => {
+  const [config, setConfig] = useState<optionConfig>(() => ({
+    type: settings.type,
+    bind: settings.bind,
+    options: settings.options,
+  }));
 
-  // const hasAxis = type === "bar" || type === "line";
-  console.log(activeOption);
-  if (!activeOption) return;
-
-  const chartType  = getItemConfig(activeOption.id, 'type') as ChartType;
-  const allowed = CHART_OPTION_SUPPORT[chartType];
-
-  const getConfig = ({
-    id,
-    componentType
-  }: {
-    id: string;
-    componentType: string;
-  }) => {
-    if (!allowed.includes(componentType)) return null;
-
-    const chartConfig = getItemConfig<ChartSettings>(id);
-    if (!chartConfig) return null;
-
-    return {
-      dataMapping: chartConfig.dataMapping,
-      options: chartConfig.options,
-      type: chartConfig.type
-    };
-  }
-
-  const renderOption = (componentType: string) => {
-    if (componentType === 'xAxis') return xAxisDialog;
-    if (componentType === 'yAxis') return yAxisDialog;
-    if (componentType === 'title') return TitleDialog;
-
-    if (componentType === 'series') {
-      return SERIES_DIALOG_MAP[chartType] ?? null;
-    }
-
-    return null;
-  }
-
-  const {componentType, id} = activeOption;
-  const OptionDialog = renderOption(componentType);
+  const { componentType } = activeOption;
+  const OptionDialog = CHART_OPTION_SUPPORT[settings.type].includes(componentType)
+    ? DIALOGS[componentType]
+    : undefined;
   if (!OptionDialog) return null;
-  const [config, setConfig] =  useState<optionConfig | null>(
-    getConfig({id, componentType})
-  );
 
   return (
     <>
-      {/* Header */}
       <DialogHeader className="space-y-1">
-        <DialogTitle className="text-lg font-semibold">
-          옵션 설정
-        </DialogTitle>
-        <p className="text-sm text-muted-foreground">
-          차트의 세부 옵션을 조정하세요
-        </p>
+        <DialogTitle className="text-lg font-semibold">옵션 설정</DialogTitle>
+        <p className="text-sm text-muted-foreground">차트의 세부 옵션을 조정하세요</p>
       </DialogHeader>
 
-      {/* Content */}
-      <div className="mt-4 rounded-lg border bg-muted/30 p-4">
-        <OptionDialog
-          config={config}
-          setConfig={setConfig}
-        />
+      <div className="mt-4 max-h-[60vh] overflow-y-auto rounded-lg border bg-muted/30 p-4">
+        <OptionDialog config={config} setConfig={setConfig} context={context} />
       </div>
 
-      {/* Footer */}
       <DialogFooter className="mt-6 flex gap-2">
         <DialogClose asChild>
-          <Button variant="outline">
-            취소
-          </Button>
+          <Button variant="outline">취소</Button>
         </DialogClose>
-
         <Button
           onClick={() => {
+            onApply({ bind: config.bind, options: config.options });
             close();
-            if (!config) return;
-            updateItemConfigBatch(id, config);
           }}
         >
           적용
@@ -115,7 +82,6 @@ const ItemOptionDialog = ({
       </DialogFooter>
     </>
   );
-
-}
+};
 
 export default ItemOptionDialog;

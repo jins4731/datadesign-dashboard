@@ -19,15 +19,20 @@ export function aggregate(
     });
 
     for (const m of selectedMeasures) {
-      const values = rowsInGroup.map(r => Number(r[m.field] ?? 0));
+      // 빈 값(null, '')은 0 이 아니라 "값 없음"으로 보고 합계·평균·최소·최대에서 제외
+      const values = rowsInGroup
+        .map(r => r[m.field])
+        .filter(v => v !== null && v !== undefined && v !== '')
+        .map(Number)
+        .filter(Number.isFinite);
 
       let result = 0;
       switch (m.agg) {
         case 'sum':          result = values.reduce((a, b) => a + b, 0); break;
         case 'avg':          result = values.reduce((a, b) => a + b, 0) / (values.length || 1); break;
-        case 'min':          result = Math.min(...values); break;
-        case 'max':          result = Math.max(...values); break;
-        case 'count':        result = values.length; break;
+        case 'min':          result = values.length ? Math.min(...values) : 0; break;
+        case 'max':          result = values.length ? Math.max(...values) : 0; break;
+        case 'count':        result = rowsInGroup.length; break;
         case 'distinctCount': result = new Set(values).size; break;
       }
 

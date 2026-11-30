@@ -2,10 +2,12 @@ import * as XLSX from 'xlsx';
 import { useRef, useState } from "react";
 import { Upload, FileSpreadsheet, X } from "lucide-react";
 import { Button } from "~/common/components/ui/button";
+import type { Cell } from "../utils/normalizeSheet";
 
-interface SheetData {
+/** 시트의 원본 셀 배열. 헤더 감지·타입 변환은 정리 단계(normalizeSheet)에서 수행 */
+export interface SheetData {
   sheetName: string;
-  data: any[];
+  aoa: Cell[][];
 }
 
 interface FileInputProps {
@@ -23,14 +25,21 @@ const FileInput = ({ setSheetData }: FileInputProps) => {
     reader.onload = (e) => {
       const data = e.target?.result;
       if (!data) return;
-      const workbook = XLSX.read(data, { type: "binary" });
+      // cellDates: 날짜 셀을 일련번호(45672)가 아닌 Date 로 읽음
+      const workbook = XLSX.read(data, { type: "array", cellDates: true });
       const parsed = workbook.SheetNames.map((name) => ({
         sheetName: name,
-        data: XLSX.utils.sheet_to_json(workbook.Sheets[name], { defval: "" }),
+        // 첫 행을 헤더로 가정하지 않고 셀 배열 그대로 읽음 (blankrows: 원래 행 번호 유지)
+        aoa: XLSX.utils.sheet_to_json<Cell[]>(workbook.Sheets[name], {
+          header: 1,
+          defval: null,
+          raw: true,
+          blankrows: true,
+        }),
       }));
       setSheetData(parsed);
     };
-    reader.readAsBinaryString(f);
+    reader.readAsArrayBuffer(f);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {

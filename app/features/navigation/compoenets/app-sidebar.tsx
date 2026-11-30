@@ -1,4 +1,4 @@
-import { BarChart, Home, Settings, Upload, Workflow } from "lucide-react"
+import { BarChart, Home, LayoutTemplate, Settings, Upload, Workflow } from "lucide-react"
 import { Link, useLocation, useOutletContext } from "react-router"
 import DataTables from "~/features/datatables/pages/datatables"
 import { Button } from "~/common/components/ui/button"
@@ -17,6 +17,11 @@ const items = [
     title: "File Upload",
     url: "/fileupload",
     icon: Upload,
+  },
+  {
+    title: "Templates",
+    url: "/templates",
+    icon: LayoutTemplate,
   },
   // {
   //   title: "Data Design",

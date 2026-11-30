@@ -1,24 +1,26 @@
-import React, { useContext, useState } from "react";
+import React, { useContext, useMemo, useState } from "react";
 import { requireUser } from "~/server/auth.server";
 import { saveDashboard, getDashboard } from "~/server/dashboard.server";
 import type { Route } from "./+types/visualization";
-import type { IJsonModel } from "flexlayout-react";
-import { Action, Actions, BorderNode, Layout, Model, TabSetNode, type ITabSetRenderValues } from 'flexlayout-react';
+import { Action, Actions, BorderNode, Layout, TabSetNode, type ITabSetRenderValues } from 'flexlayout-react';
 import "flexlayout-react/style/dark.css";
 import "./visualization.css";
-import BarChart from "../items/components/barChart";
-import LineChart from "../items/components/lineChart";
-import PieChart from "../items/components/pieChart";
-import ScatterChart from "../items/components/scatterChart";
+import ChartItem from "../items/components/chartItem";
 import ItemGroup from '../items/components/common/itemGroup';
+import type { SlotEditorContext } from "../items/components/common/slotEditor";
+import { loadSavedDashboard, type SavedChartsJson } from "../items/utils/savedDashboard";
+import { resolveItem, type ResolveResult } from "~/engine/resolve";
 import { Download, Save } from 'lucide-react';
 import { Button } from "~/common/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "~/common/components/ui/dialog";
 import { Input } from "~/common/components/ui/input";
-import { useFetcher, useLoaderData, useOutletContext } from "react-router";
+import { useFetcher, useLoaderData, useLocation, useOutletContext } from "react-router";
 import type { TableData, TableNode } from "~/root";
-import { useLayoutItems, type ChartConfigMap } from "../items/hook/useLayoutItems";
-import type { ChartType } from "~/engine/types/chart-config.types";
+import { useLayoutItems } from "../items/hook/useLayoutItems";
+import type { ChartSettings } from "~/engine/types/chart-config.types";
+import { getTemplate } from "~/features/templates/data/templates";
+import { instantiateTemplate } from "~/features/templates/utils/instantiate";
+import type { TemplateSelection } from "~/features/templates/types";
 import ItemOptionDialog from "../items/components/common/itemOptionDialog";
 import { ChartRegistryContext } from "~/features/datavisualization/context/ChartRegistryContext";
 
@@ -27,9 +29,6 @@ export type ActiveOption = {
   componentType: string;
 };
 
-export type getItemConfigFn = <T=any>(id: string, key?: string) => T | Record<string, any> | undefined;
-export type UpdateItemConfigFn = <T = any>(id: string, key: string, value: T) => void;
-export type updateItemConfigBatchFn = (id: string, nextConfig: Record<string, any>) => void;
 
 export async function loader({ request }: Route.LoaderArgs) {
   const { user } = await requireUser(request);
@@ -61,30 +60,66 @@ const Visualization = () => {
   const { dashboard } = useLoaderData<typeof loader>();
   const { dataTables: contextDataTables } = useOutletContext<{ dataTables: TableData[] }>();
   const registry = useContext(ChartRegistryContext);
+  const location = useLocation();
 
-  // 저장된 대시보드가 있으면 그 데이터를 사용, 없으면 업로드된 데이터 사용
-  const dataTables: TableData[] = dashboard
-    ? (dashboard.chartsJson as unknown as { dataTables: TableData[] }).dataTables
-    : contextDataTables;
+  // 초기 상태는 마운트 시 한 번만 계산 (저장된 대시보드 > 템플릿 선택 > 빈 대시보드)
+  const [boot] = useState(() => {
+    if (dashboard) {
+      return loadSavedDashboard(dashboard.layoutJson, dashboard.chartsJson);
+    }
+    const selection = (location.state as { template?: TemplateSelection } | null)?.template;
+    const template = getTemplate(selection?.templateId);
+    if (template && selection) {
+      const { initial } = instantiateTemplate(template, selection.mapping, contextDataTables);
+      return { initial, dataTables: undefined, templateId: template.id };
+    }
+    return { initial: undefined, dataTables: undefined, templateId: undefined };
+  });
 
-  const initial = dashboard ? {
-    layoutJson: dashboard.layoutJson as unknown as IJsonModel,
-    chartConfigs: (dashboard.chartsJson as unknown as { chartConfigs: ChartConfigMap }).chartConfigs,
-  } : undefined;
+  // 저장된 대시보드는 저장 당시 데이터를, 아니면 업로드된 데이터를 사용
+  const dataTables: TableData[] = boot.dataTables ?? contextDataTables;
+  const template = getTemplate(boot.templateId);
 
-  const { model, chartConfigs, addItem, updateItemConfig, updateItemConfigBatch, removeItem, getItemConfig } = useLayoutItems(initial);
+  const { model, chartConfigs, mapping, addItem, updateItemConfigBatch, removeItem } = useLayoutItems(boot.initial);
 
-  const [tables, setTables] = useState<TableNode[]>(
-    dataTables.map((dt, i) => ({ ...dt.table, isSelected: i === 0 }))
-  );
+  const [tables, setTables] = useState<TableNode[]>(() => {
+    const firstMappedTable = Object.values(mapping.sources).find((s) => s.tableId)?.tableId;
+    const selectedId = firstMappedTable ?? dataTables[0]?.table.id;
+    return dataTables.map((dt) => ({ ...dt.table, isSelected: dt.table.id === selectedId }));
+  });
   const [dialogState, setDialogState] = useState<ActiveOption | null>(null);
   const [showSaveDialog, setShowSaveDialog] = useState(false);
-  const [saveName, setSaveName] = useState('새 대시보드');
+  const [saveName, setSaveName] = useState(dashboard?.name ?? template?.name ?? '새 대시보드');
 
   const saveFetcher = useFetcher<typeof action>();
 
   const selectedTableId = tables.find((t) => t.isSelected)?.id;
-  const selectedDataTable = dataTables.find((dt) => dt.table.id === selectedTableId);
+  const selectedTable = dataTables.find((dt) => dt.table.id === selectedTableId)?.table;
+
+  // 슬롯 → 실제 컬럼 해석. 설정·매핑·데이터가 바뀔 때만 다시 계산
+  const resolvedItems = useMemo(() => {
+    const result: Record<string, ResolveResult> = {};
+    for (const [id, settings] of Object.entries(chartConfigs)) {
+      result[id] = resolveItem(settings, mapping, dataTables);
+    }
+    return result;
+  }, [chartConfigs, mapping, dataTables]);
+
+  /** 옵션 다이얼로그에서 고를 수 있는 시트 컬럼과 템플릿 역할 */
+  const getSlotContext = (settings: ChartSettings): SlotEditorContext => {
+    const source = mapping.sources[settings.source];
+    const table = dataTables.find((dt) => dt.table.id === source?.tableId)?.table;
+    const templateSource = template?.sources.find((s) => s.key === settings.source);
+    return {
+      table,
+      roles: (templateSource?.roles ?? []).map((role) => ({
+        key: role.key,
+        label: role.label,
+        type: role.type,
+        column: source?.columns[role.key] ?? null,
+      })),
+    };
+  };
 
   const selectTable = (id: string) => {
     setTables((prev) => prev.map((t) => ({ ...t, isSelected: t.id === id })));
@@ -92,26 +127,11 @@ const Visualization = () => {
 
   const factory = (node: any) => {
     const id = node.getId();
-    const component = node.getComponent();
-    const config = getItemConfig(id);
-    const ItemComponent = renderItem(component);
-    if (!ItemComponent) return null;
+    const settings = chartConfigs[id];
+    const resolved = resolvedItems[id];
+    if (!settings || !resolved) return null;
 
-    return (
-      <ItemComponent
-        id={id}
-        selectedDataTable={selectedDataTable}
-        config={config}
-        openOption={setDialogState}
-      />
-    );
-  };
-
-  const renderItem = (component: ChartType) => {
-    if (component === 'bar') return BarChart;
-    if (component === 'line') return LineChart;
-    if (component === 'scatter') return ScatterChart;
-    if (component === 'pie') return PieChart;
+    return <ChartItem id={id} type={settings.type} resolved={resolved} openOption={setDialogState} />;
   };
 
   const onAction = (action: Action | undefined) => {
@@ -154,7 +174,13 @@ const Visualization = () => {
       {
         name: saveName,
         layoutJson: JSON.stringify(model.toJson()),
-        chartsJson: JSON.stringify({ chartConfigs, dataTables }),
+        chartsJson: JSON.stringify({
+          version: 2,
+          chartConfigs,
+          mapping,
+          dataTables,
+          templateId: boot.templateId,
+        } satisfies SavedChartsJson),
       },
       { method: 'post' }
     );
@@ -164,7 +190,7 @@ const Visualization = () => {
   return (
     <div className="flex h-full flex-col gap-4 bg-muted/30">
       <div className="shrink-0 flex items-center justify-between rounded-xl border bg-background px-4 py-2.5 shadow-sm">
-        <ItemGroup tables={tables} selectTable={selectTable} addItem={addItem} />
+        <ItemGroup tables={tables} selectTable={selectTable} addItem={(type) => addItem(type, selectedTable)} />
         <Button
           variant="outline"
           size="sm"
@@ -188,12 +214,14 @@ const Visualization = () => {
       {/* 차트 옵션 다이얼로그 */}
       <Dialog open={!!dialogState} onOpenChange={(open) => { if (!open) setDialogState(null); }}>
         <DialogContent className="sm:max-w-[480px] rounded-xl shadow-lg">
-          {dialogState && (
+          {dialogState && chartConfigs[dialogState.id] && (
             <ItemOptionDialog
+              key={`${dialogState.id}:${dialogState.componentType}`}
               close={() => setDialogState(null)}
               activeOption={dialogState}
-              getItemConfig={getItemConfig}
-              updateItemConfigBatch={updateItemConfigBatch}
+              settings={chartConfigs[dialogState.id]}
+              context={getSlotContext(chartConfigs[dialogState.id])}
+              onApply={(next) => updateItemConfigBatch(dialogState.id, next)}
             />
           )}
         </DialogContent>

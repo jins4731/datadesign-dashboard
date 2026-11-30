@@ -96,17 +96,17 @@ export default function App() {
     if (isParent) {
       setDataTables(prev => prev.filter(t => t.table.id !== id));
     } else {
-      const sheetName = id.slice(0, id.indexOf('_'));
-      const itemId = id.slice(id.indexOf('_'));
-
+      // id(`시트명_컬럼명`)를 '_' 로 나누면 시트명·컬럼명에 '_' 가 있을 때 깨지므로
+      // 컬럼 노드를 직접 찾아 그 label(= 데이터 행의 키)로 삭제
       setDataTables(prev =>
         prev.map(p => {
-          if (p.table.id !== sheetName) return p;
+          const column = p.table.children.find(child => child.id === id);
+          if (!column) return p;
 
           return {
             data: p.data.map(d => {
               const copy = { ...d };
-              delete copy[itemId];
+              delete copy[column.label];
               return copy;
             }),
             table: {

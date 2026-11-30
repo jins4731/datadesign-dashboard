@@ -13,6 +13,11 @@ export default [
     index("features/fileupload/pages/file-upload.tsx"),
   ]),
 
+  ...prefix("templates", [
+    index("features/templates/pages/template-gallery.tsx"),
+    route(":templateId", "features/templates/pages/template-mapping.tsx"),
+  ]),
+
   ...prefix("visualization", [
     index("features/datavisualization/pages/visualization.tsx"),
   ]),

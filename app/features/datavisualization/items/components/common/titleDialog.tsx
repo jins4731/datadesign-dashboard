@@ -1,31 +1,18 @@
 import { Input } from "~/common/components/ui/input";
 import { Label } from "~/common/components/ui/label";
-import type { optionConfig } from "./itemOptionDialog";
+import type { OptionDialogProps } from "./itemOptionDialog";
 import { Switch } from "~/common/components/ui/switch";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "~/common/components/ui/select";
 
-const TitleDialog = ({
-  config,
-  setConfig
-}: {
-  config: optionConfig | null;
-  setConfig: React.Dispatch<React.SetStateAction<optionConfig | null>>;
-}) => {
-  if (!config) return;
-
+const TitleDialog = ({ config, setConfig }: OptionDialogProps) => {
   const {options} = config;
 
   const handleValueChanged = (key: string, value: any) => {
-    const newTitle = {
-      ...options?.title,
-      [key]: value
-    }
-
     setConfig((prev) => ({
       ...prev,
-      options: {
-        ...prev?.options,
-        title: newTitle
+      options: prev.options && {
+        ...prev.options,
+        title: { ...prev.options.title, [key]: value }
       }
     }));
   }
@@ -68,7 +55,7 @@ const TitleDialog = ({
               글자 굵기
             </Label>
             <Select
-              value={options?.title.textStyle.fontWeight}
+              value={options?.title.textStyle?.fontWeight}
               onValueChange={(value) =>
                 handleValueChanged("textStyle", {
                   ...options?.title.textStyle,
@@ -96,7 +83,7 @@ const TitleDialog = ({
               글꼴
             </Label>
             <Select
-              value={options?.title.textStyle.fontFamily}
+              value={options?.title.textStyle?.fontFamily}
               onValueChange={(value) =>
                 handleValueChanged("textStyle", {
                   ...options?.title.textStyle,

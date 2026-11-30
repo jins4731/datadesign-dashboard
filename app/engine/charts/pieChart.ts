@@ -1,11 +1,11 @@
 import { DEFAULT_COLORS, DEFAULT_TEXT_STYLE } from "../default/echart-options.defaults";
 import type { AggregatedRow } from "../types/aggregation.types";
-import type { ChartSettings, EChartsOptions } from "../types/chart-config.types";
+import type { EChartsOptions, ResolvedChartConfig } from "../types/chart-config.types";
 import type { PieSeries, Tooltip } from "../types/echart-options.types";
 
 export function buildPieChart(
   aggregated: AggregatedRow[],
-  config: ChartSettings
+  config: ResolvedChartConfig
 ): EChartsOptions {
   const { dataMapping, options } = config;
   const dimension = dataMapping.dimensions.find(d => d.isSelected);
@@ -33,8 +33,9 @@ export function buildPieChart(
     type: 'pie',
     radius: '70%',
     data: aggregated.map((row, i) => ({
-      name: row[dimension.field] as string,
-      value: row[measure.field] as number,
+      // aggregate() 는 label ?? field 를 키로 행을 만든다
+      name: row[dimension.label ?? dimension.field] as string,
+      value: row[measure.label ?? measure.field] as number,
       itemStyle: { color: DEFAULT_COLORS[i % DEFAULT_COLORS.length] }
     }))
   }];
@@ -42,19 +43,15 @@ export function buildPieChart(
   return { title, series, tooltip, legend };
 }
 
-export function createPieChartSettings(): ChartSettings {
+export function createPieChartOptions(): EChartsOptions {
   return {
-    type: 'pie',
-    dataMapping: { dimensions: [], measures: [] },
-    options: {
-      title: {
-        text: 'Pie Chart',
-        textStyle: { ...DEFAULT_TEXT_STYLE },
-        triggerEvent: true
-      },
-      series: [],
-      legend: { show: true },
-      tooltip: { trigger: 'item' }
-    }
+    title: {
+      text: 'Pie Chart',
+      textStyle: { ...DEFAULT_TEXT_STYLE },
+      triggerEvent: true
+    },
+    series: [],
+    legend: { show: true },
+    tooltip: { trigger: 'item' }
   };
 }
