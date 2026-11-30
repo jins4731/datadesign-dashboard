@@ -4,6 +4,10 @@ export default [
   // 랜딩 페이지 (로그인 없이 공개)
   index("features/marketing/pages/landing.tsx"),
 
+  // 이용약관·개인정보처리방침 (공개)
+  route("terms", "features/legal/pages/terms.tsx"),
+  route("privacy", "features/legal/pages/privacy.tsx"),
+
   // 로그인·회원가입 (사이드바 없는 단독 화면)
   ...prefix("auth", [
     route("login",  "features/auth/pages/login.tsx"),

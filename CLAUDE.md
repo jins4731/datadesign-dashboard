@@ -30,7 +30,7 @@ React 19 + React Router v7 framework mode (SSR 활성화, `vercelPreset`, Vercel
 ### 라우팅 & 인증
 - 라우트는 `app/routes.ts`에 명시적으로 선언합니다 (파일 기반 라우팅 아님). 페이지는 `app/features/<feature>/pages/`에 위치합니다. `features/datatables`는 존재하지만 라우트에 연결되어 있지 않습니다.
 - 화면은 세 갈래입니다:
-  - `/` 랜딩 페이지 (`features/marketing`, 로그인 없이 공개)
+  - `/` 랜딩 페이지 (`features/marketing`, 로그인 없이 공개), `/terms`·`/privacy` 이용약관·개인정보처리방침 (`features/legal`, 운영자 정보는 `legal-info.ts` 한 곳에서 관리 — 비어 있으면 페이지에 "입력 필요"로 표시. 수집 항목·쿠키·위탁사·저장 위치 등 내용은 실제 동작을 적은 것이므로 결제·분석 도구·탈퇴 기능 등을 추가하면 함께 고쳐야 함)
   - `/auth/*` 로그인·회원가입 (단독 화면)
   - 앱 화면: `features/app-shell/app-layout.tsx` 레이아웃 라우트(사이드바 + 상단 바, 로더에서 `requireUser`) 아래에 `/app`(홈) · `/fileupload` · `/templates` · `/visualization`
   - 로그인 후 이동·로그인 상태에서 `/auth/*` 접근 시 `/app`, 로그아웃 후 `/`

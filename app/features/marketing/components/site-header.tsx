@@ -2,11 +2,12 @@ import { Link } from "react-router";
 import { ArrowRight } from "lucide-react";
 import { BrandLogo } from "./brand";
 
+/** 랜딩 페이지 섹션 링크. 약관 페이지 등 다른 페이지에서도 동작하도록 경로(/)를 포함 */
 export const NAV_LINKS = [
-  { href: "#how", label: "사용 방법" },
-  { href: "#features", label: "기능" },
-  { href: "#templates", label: "템플릿" },
-  { href: "#faq", label: "자주 묻는 질문" },
+  { href: "/#how", label: "사용 방법" },
+  { href: "/#features", label: "기능" },
+  { href: "/#templates", label: "템플릿" },
+  { href: "/#faq", label: "자주 묻는 질문" },
 ];
 
 /** 상단에 떠 있는 둥근 메뉴 바 (스크롤해도 따라옴) */

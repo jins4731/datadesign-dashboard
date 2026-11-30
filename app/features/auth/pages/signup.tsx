@@ -109,6 +109,13 @@ export default function Signup() {
             <Button type="submit" className="w-full h-9" disabled={isSubmitting}>
               {isSubmitting ? '가입 중...' : '회원가입'}
             </Button>
+
+            <p className="text-center text-xs leading-relaxed text-muted-foreground">
+              회원가입 시{' '}
+              <Link to="/terms" target="_blank" className="font-medium text-foreground underline">이용약관</Link>과{' '}
+              <Link to="/privacy" target="_blank" className="font-medium text-foreground underline">개인정보처리방침</Link>에
+              동의하는 것으로 봅니다. 만 14세 미만은 가입할 수 없습니다.
+            </p>
           </Form>
         </div>
 
