@@ -8,7 +8,7 @@ import { isEChartType, type EChartType } from "~/engine/types/chart-config.types
 import type { TableData } from "~/root";
 import { ITEM_COMPONENTS } from "~/features/datavisualization/items/components/itemRegistry";
 import { formatCompact } from "~/features/datavisualization/items/utils/format";
-import type { DashboardTemplate, LayoutSpec } from "../types";
+import type { DashboardTemplate, LayoutSpec, TemplateParamValues } from "../types";
 import { templateItemSettings } from "../utils/instantiate";
 import { buildSampleDataset } from "../utils/sampleData";
 
@@ -49,11 +49,14 @@ const TemplatePreview = ({
   template,
   mapping,
   dataTables,
+  paramValues,
   className = "h-48",
 }: {
   template: DashboardTemplate;
   mapping?: DataMapping;
   dataTables?: TableData[];
+  /** 매핑 화면에서 입력 중인 목표값 등 */
+  paramValues?: TemplateParamValues;
   className?: string;
 }) => {
   // ECharts 는 DOM 이 필요하고, SSR 에서는 echarts-for-react default import 가 모듈 객체로 들어오므로 브라우저에서만 렌더링
@@ -64,13 +67,13 @@ const TemplatePreview = ({
     const source = mapping && dataTables ? { mapping, dataTables } : buildSampleDataset(template);
     return new Map(
       template.items.map((item) => {
-        const settings = templateItemSettings(template, item);
+        const settings = templateItemSettings(template, item, paramValues);
         const resolved = resolveItem(settings, source.mapping, source.dataTables);
         const option = resolved.ok && isEChartType(item.type) ? toPreviewOption(item.type, resolved) : null;
         return [item.id, { item, settings, resolved, option }];
       }),
     );
-  }, [template, mapping, dataTables]);
+  }, [template, mapping, dataTables, paramValues]);
 
   const renderLeaf = (entry: NonNullable<ReturnType<typeof items.get>>) => {
     const { item, settings, resolved, option } = entry;

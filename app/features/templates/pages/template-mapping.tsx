@@ -15,6 +15,7 @@ import type { TableData } from "~/root";
 import type { Route } from "./+types/template-mapping";
 import { getTemplate } from "../data/templates";
 import TemplatePreview from "../components/template-preview";
+import TemplateParams, { initialParamInputs, parseParamInputs, type ParamInputs } from "../components/template-params";
 import { downloadSampleExcel } from "../utils/sampleExcel";
 import { autoMap, autoMapColumns, isMappingComplete, roleAcceptsColumn } from "../utils/autoMap";
 import { isItemResolvable } from "../utils/instantiate";
@@ -42,6 +43,12 @@ const TemplateMappingPage = ({ loaderData }: Route.ComponentProps) => {
   const navigate = useNavigate();
 
   const [mapping, setMapping] = useState<DataMapping>(() => autoMap(template, dataTables));
+  // 목표값 등 직접 입력 값 (입력 중인 문자열 그대로 보관, 숫자 변환은 parseParamInputs)
+  const [paramInputs, setParamInputs] = useState<ParamInputs>(() => initialParamInputs(template));
+  const { values: paramValues, invalid: invalidParams } = useMemo(() => parseParamInputs(paramInputs), [paramInputs]);
+
+  const setParamInput = (itemId: string, key: string, raw: string) =>
+    setParamInputs((prev) => ({ ...prev, [itemId]: { ...prev[itemId], [key]: raw } }));
 
   const enabledItems = useMemo(
     () => new Set(
@@ -75,7 +82,7 @@ const TemplateMappingPage = ({ loaderData }: Route.ComponentProps) => {
   };
 
   const apply = () => {
-    const selection: TemplateSelection = { templateId: template.id, mapping };
+    const selection: TemplateSelection = { templateId: template.id, mapping, params: paramValues };
     navigate("/visualization", { state: { template: selection } });
   };
 
@@ -215,13 +222,28 @@ const TemplateMappingPage = ({ loaderData }: Route.ComponentProps) => {
               </section>
             );
           })}
+
+          <TemplateParams
+            template={template}
+            mapping={mapping}
+            dataTables={dataTables}
+            inputs={paramInputs}
+            onChange={setParamInput}
+            enabledItems={enabledItems}
+          />
         </div>
 
         {/* 미리보기 & 적용 */}
         <aside className="space-y-3 lg:sticky lg:top-0 lg:self-start">
           <div className="rounded-xl border bg-background p-4 shadow-sm">
             <h3 className="mb-2 text-sm font-medium">미리보기 <span className="font-normal text-muted-foreground">· 내 데이터</span></h3>
-            <TemplatePreview template={template} mapping={mapping} dataTables={dataTables} className="h-80" />
+            <TemplatePreview
+              template={template}
+              mapping={mapping}
+              dataTables={dataTables}
+              paramValues={paramValues}
+              className="h-80"
+            />
             <ul className="mt-3 space-y-1 text-xs">
               {template.items.map((item) => {
                 const ok = enabledItems.has(item.id);
@@ -238,11 +260,18 @@ const TemplateMappingPage = ({ loaderData }: Route.ComponentProps) => {
             </ul>
           </div>
 
-          <Button className="w-full" disabled={!complete || enabledItems.size === 0} onClick={apply}>
+          <Button
+            className="w-full"
+            disabled={!complete || enabledItems.size === 0 || invalidParams.size > 0}
+            onClick={apply}
+          >
             대시보드 만들기 ({enabledItems.size}개 차트)
           </Button>
           {!complete && (
             <p className="text-center text-xs text-muted-foreground">필수 항목을 모두 연결해야 합니다.</p>
+          )}
+          {complete && invalidParams.size > 0 && (
+            <p className="text-center text-xs text-rose-400">목표값을 숫자로 입력하세요.</p>
           )}
         </aside>
       </div>
