@@ -76,7 +76,10 @@ const SlotEditor = ({
       {slots.map((slot) => {
         const values = bind[slot.key] ?? [];
         const rows: (SlotValue | null)[] = values.length > 0 ? values : [null];
-        const roleOptions = context.roles.filter((r) => acceptsType(slot.kind, r.type));
+        // 역할은 실제로 연결된 컬럼의 타입으로 판단 (텍스트 역할에 날짜 컬럼이 연결될 수 있음)
+        const roleOptions = context.roles.filter((r) =>
+          acceptsType(slot.kind, columns.find((c) => c.label === r.column)?.type ?? r.type),
+        );
         const columnOptions = columns.filter((c) => acceptsType(slot.kind, c.type));
 
         const updateRow = (index: number, patch: Partial<SlotValue>) => {
@@ -92,10 +95,11 @@ const SlotEditor = ({
           const used = new Set(values.map((v) => (isRoleRef(v.ref) ? "" : v.ref.column)));
           const col = columnOptions.find((c) => !used.has(c.label)) ?? columnOptions[0];
           if (!col) return;
-          setSlot(slot.key, [
-            ...values,
-            { ref: columnRef(col.label), agg: "sum", digits: 2, color: DEFAULT_COLORS[values.length % DEFAULT_COLORS.length] },
-          ]);
+          const added: SlotValue =
+            slot.kind === "measure"
+              ? { ref: columnRef(col.label), agg: "sum", digits: 2, color: DEFAULT_COLORS[values.length % DEFAULT_COLORS.length] }
+              : { ref: columnRef(col.label), sort: "asc" };
+          setSlot(slot.key, [...values, added]);
         };
 
         return (
@@ -148,7 +152,7 @@ const SlotEditor = ({
                     </SelectContent>
                   </Select>
 
-                  {slot.kind === "dimension" && value && columnTypeOf(value) === "date" && (
+                  {slot.kind !== "measure" && value && columnTypeOf(value) === "date" && (
                     <Select
                       value={value.grain ?? DEFAULT_DATE_GRAIN}
                       onValueChange={(grain) => updateRow(index, { grain: grain as DateGrain })}

@@ -4,30 +4,23 @@ import { Unplug } from "lucide-react";
 import { resolveItem, type ResolveResult } from "~/engine/resolve";
 import { runEngine } from "~/engine/runEngine";
 import type { DataMapping } from "~/engine/types/binding.types";
-import type { ChartType } from "~/engine/types/chart-config.types";
+import { isEChartType, type EChartType } from "~/engine/types/chart-config.types";
 import type { TableData } from "~/root";
+import { ITEM_COMPONENTS } from "~/features/datavisualization/items/components/itemRegistry";
+import { formatCompact } from "~/features/datavisualization/items/utils/format";
 import type { DashboardTemplate, LayoutSpec } from "../types";
 import { templateItemSettings } from "../utils/instantiate";
 import { buildSampleDataset } from "../utils/sampleData";
 
-/** 축 숫자를 짧게 (1,400,000 → 140만) */
-const compactNumber = (v: unknown) => {
-  if (typeof v !== "number") return String(v);
-  const abs = Math.abs(v);
-  if (abs >= 1e8) return `${+(v / 1e8).toFixed(1)}억`;
-  if (abs >= 1e4) return `${+(v / 1e4).toFixed(1)}만`;
-  return v.toLocaleString();
-};
-
 /** 대시보드와 같은 엔진 결과를 작은 크기에 맞게 다듬음 (축 이름·범례·파이 라벨 숨김, 글자 축소) */
-function toPreviewOption(type: ChartType, resolved: Extract<ResolveResult, { ok: true }>) {
+function toPreviewOption(type: EChartType, resolved: Extract<ResolveResult, { ok: true }>) {
   const option = runEngine(resolved.data, type, resolved.config) as any;
   const axis = (a: any) =>
     a && {
       ...a,
       name: "",
       triggerEvent: false,
-      axisLabel: { fontSize: 9, hideOverlap: true, ...(a.type === "value" ? { formatter: compactNumber } : {}) },
+      axisLabel: { fontSize: 9, hideOverlap: true, ...(a.type === "value" ? { formatter: formatCompact } : {}) },
     };
 
   return {
@@ -48,7 +41,8 @@ function toPreviewOption(type: ChartType, resolved: Extract<ResolveResult, { ok:
 }
 
 /**
- * 템플릿 미리보기: 템플릿 아이템을 실제 차트로 렌더링합니다.
+ * 템플릿 미리보기: 템플릿 아이템을 실제 대시보드와 같은 경로로 렌더링합니다.
+ * 차트는 ECharts, KPI·표·목표 진행은 대시보드와 같은 위젯 컴포넌트(compact)를 사용합니다.
  * mapping/dataTables 를 주면 사용자 데이터로, 없으면 템플릿 샘플 데이터로 그립니다.
  */
 const TemplatePreview = ({
@@ -70,11 +64,36 @@ const TemplatePreview = ({
     const source = mapping && dataTables ? { mapping, dataTables } : buildSampleDataset(template);
     return new Map(
       template.items.map((item) => {
-        const resolved = resolveItem(templateItemSettings(template, item), source.mapping, source.dataTables);
-        return [item.id, { item, option: resolved.ok ? toPreviewOption(item.type, resolved) : null }];
+        const settings = templateItemSettings(template, item);
+        const resolved = resolveItem(settings, source.mapping, source.dataTables);
+        const option = resolved.ok && isEChartType(item.type) ? toPreviewOption(item.type, resolved) : null;
+        return [item.id, { item, settings, resolved, option }];
       }),
     );
   }, [template, mapping, dataTables]);
+
+  const renderLeaf = (entry: NonNullable<ReturnType<typeof items.get>>) => {
+    const { item, settings, resolved, option } = entry;
+
+    if (!isEChartType(item.type)) {
+      const Widget = ITEM_COMPONENTS[item.type];
+      return <Widget id={item.id} settings={settings} resolved={resolved} compact />;
+    }
+    if (!option) {
+      return (
+        <div className="flex h-full flex-col items-center justify-center gap-1 p-1 text-center text-muted-foreground opacity-60">
+          <Unplug className="h-4 w-4" />
+          <span className="w-full truncate text-[10px]">{item.title}</span>
+          <span className="text-[9px]">컬럼 미연결</span>
+        </div>
+      );
+    }
+    return mounted ? (
+      <ReactEcharts option={option} theme="dark" style={{ height: "100%", width: "100%" }} />
+    ) : (
+      <div className="h-full w-full animate-pulse bg-muted/30" />
+    );
+  };
 
   const renderNode = (spec: LayoutSpec, vertical: boolean, key: string | number): React.ReactNode => {
     if (typeof spec === "string") {
@@ -82,19 +101,7 @@ const TemplatePreview = ({
       if (!entry) return null;
       return (
         <div key={key} className="flex-1 min-w-0 min-h-0 overflow-hidden rounded-md border bg-muted/20">
-          {entry.option ? (
-            mounted ? (
-              <ReactEcharts option={entry.option} theme="dark" style={{ height: "100%", width: "100%" }} />
-            ) : (
-              <div className="h-full w-full animate-pulse bg-muted/30" />
-            )
-          ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-1 p-1 text-center text-muted-foreground opacity-60">
-              <Unplug className="h-4 w-4" />
-              <span className="w-full truncate text-[10px]">{entry.item.title}</span>
-              <span className="text-[9px]">컬럼 미연결</span>
-            </div>
-          )}
+          {renderLeaf(entry)}
         </div>
       );
     }

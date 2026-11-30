@@ -4,8 +4,9 @@ import type { ChartType } from "../types/chart-config.types";
  * 슬롯 종류
  * - dimension: 묶는 기준 (X축, 분류). 모든 타입의 컬럼 허용
  * - measure:   집계할 숫자 (막대 높이, 파이 크기). number 컬럼만 허용
+ * - date:      시간 축 (KPI 추이·전기 대비). date 컬럼만 허용, 날짜 단위(grain)로 묶음
  */
-export type SlotKind = 'dimension' | 'measure';
+export type SlotKind = 'dimension' | 'measure' | 'date';
 
 /** 아이템 종류가 받는 입력 칸 하나 */
 export interface SlotSpec {
@@ -16,9 +17,18 @@ export interface SlotSpec {
   required: boolean;
 }
 
+/** 엑셀 컬럼이 아닌, 사용자가 직접 입력하는 값 (예: 목표값) */
+export interface ParamSpec {
+  key: string;
+  label: string;
+  type: 'number';
+  description?: string;
+}
+
 export interface ItemSpec {
   label: string;
   slots: SlotSpec[];
+  params?: ParamSpec[];
 }
 
 const axisSlots: SlotSpec[] = [
@@ -41,9 +51,35 @@ export const ITEM_SPECS: Record<ChartType, ItemSpec> = {
       { key: 'value', label: '값', kind: 'measure', multiple: false, required: true },
     ],
   },
+  kpi: {
+    label: 'KPI 카드',
+    slots: [
+      { key: 'value', label: '값', kind: 'measure', multiple: false, required: true },
+      // 연결하면 기간별 추이(스파크라인)와 직전 기간 대비 증감을 함께 표시
+      { key: 'date', label: '기준 날짜', kind: 'date', multiple: false, required: false },
+    ],
+  },
+  table: {
+    label: '표',
+    slots: [
+      { key: 'rows', label: '행 (묶는 기준)', kind: 'dimension', multiple: true, required: true },
+      { key: 'values', label: '값', kind: 'measure', multiple: true, required: true },
+    ],
+  },
+  progress: {
+    label: '목표 진행',
+    slots: [
+      { key: 'actual', label: '실적', kind: 'measure', multiple: false, required: true },
+    ],
+    params: [
+      { key: 'target', label: '목표값', type: 'number', description: '실적과 같은 단위로 입력 (예: 매출 목표 5,000,000)' },
+    ],
+  },
 };
 
 /** 슬롯 종류에 넣을 수 있는 컬럼 타입인지 */
 export function acceptsType(kind: SlotKind, columnType: string) {
-  return kind === 'measure' ? columnType === 'number' : true;
+  if (kind === 'measure') return columnType === 'number';
+  if (kind === 'date') return columnType === 'date';
+  return true;
 }

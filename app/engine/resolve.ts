@@ -1,5 +1,5 @@
 import type { TableData, TableNode } from "~/root";
-import { DEFAULT_COLORS } from "./default/echart-options.defaults";
+import { DEFAULT_COLORS, DEFAULT_TEXT_STYLE } from "./default/echart-options.defaults";
 import { acceptsType, ITEM_SPECS } from "./items/specs";
 import type { DimensionField, MeasureField } from "./types/aggregation.types";
 import {
@@ -11,7 +11,14 @@ import {
   type ItemBind,
   type SourceBinding,
 } from "./types/binding.types";
-import type { ChartSettings, ChartType, ResolvedChartConfig } from "./types/chart-config.types";
+import {
+  isEChartType,
+  type ChartSettings,
+  type ChartType,
+  type EChartsOptions,
+  type ResolvedChartConfig,
+  type WidgetType,
+} from "./types/chart-config.types";
 import { createAxisChartOptions } from "./charts/axisChart";
 import { createPieChartOptions } from "./charts/pieChart";
 
@@ -61,7 +68,7 @@ export function resolveItem(
     }
 
     for (const { value, column } of slot.multiple ? values : values.slice(0, 1)) {
-      if (slot.kind === 'dimension') {
+      if (slot.kind === 'dimension' || slot.kind === 'date') {
         usedKeys.add(column);
         // 같은 매핑이라도 연결된 컬럼이 날짜일 때만 단위로 묶음 (텍스트 "2025-01" 같은 컬럼은 그대로)
         const grain = columnTypes.get(column) === 'date' ? value.grain ?? DEFAULT_DATE_GRAIN : undefined;
@@ -101,10 +108,14 @@ export function createDefaultBind(type: ChartType, table: TableNode | undefined)
 
   const firstText = table.children.find((c) => c.type === 'string') ?? table.children[0];
   const firstNumber = table.children.find((c) => c.type === 'number');
+  const firstDate = table.children.find((c) => c.type === 'date');
 
   for (const slot of ITEM_SPECS[type].slots) {
     if (slot.kind === 'dimension' && firstText) {
       bind[slot.key] = [{ ref: columnRef(firstText.label), sort: 'asc' }];
+    }
+    if (slot.kind === 'date' && firstDate) {
+      bind[slot.key] = [{ ref: columnRef(firstDate.label), grain: DEFAULT_DATE_GRAIN }];
     }
     if (slot.kind === 'measure' && firstNumber) {
       bind[slot.key] = [{ ref: columnRef(firstNumber.label), agg: 'sum', digits: 2, color: DEFAULT_COLORS[0] }];
@@ -113,10 +124,26 @@ export function createDefaultBind(type: ChartType, table: TableNode | undefined)
   return bind;
 }
 
-export function createDefaultOptions(type: ChartType) {
-  return type === 'pie' ? createPieChartOptions() : createAxisChartOptions(type);
+const WIDGET_DEFAULT_TITLES: Record<WidgetType, string> = { kpi: 'KPI', table: '요약 표', progress: '목표 달성률' };
+
+export function createDefaultOptions(type: ChartType): EChartsOptions {
+  if (type === 'pie') return createPieChartOptions();
+  if (isEChartType(type)) return createAxisChartOptions(type);
+  // ECharts 가 아닌 아이템은 제목만 사용
+  return {
+    title: { text: WIDGET_DEFAULT_TITLES[type], textStyle: { ...DEFAULT_TEXT_STYLE }, triggerEvent: false },
+    legend: { show: false },
+    series: [],
+  };
 }
 
 export function createChartSettings(type: ChartType, source: string, bind: ItemBind = {}): ChartSettings {
-  return { type, source, bind, options: createDefaultOptions(type) };
+  const params = ITEM_SPECS[type].params;
+  return {
+    type,
+    source,
+    bind,
+    options: createDefaultOptions(type),
+    ...(params ? { params: Object.fromEntries(params.map((p) => [p.key, null])) } : {}),
+  };
 }

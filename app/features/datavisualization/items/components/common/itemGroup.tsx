@@ -1,4 +1,4 @@
-import { ChartBar, ChartLine, ChartPie, ChartScatter } from "lucide-react";
+import { ChartBar, ChartLine, ChartPie, ChartScatter, Gauge, Sheet, Target } from "lucide-react";
 import { Button } from "~/common/components/ui/button";
 import { ButtonGroup } from "~/common/components/ui/button-group";
 import {
@@ -13,12 +13,15 @@ import {
 import type { ChartType } from "~/engine/types/chart-config.types";
 import type { TableNode } from "~/root";
 
-const chartButtons = [
-  { type: "bar",     icon: ChartBar,     label: "Bar" },
-  { type: "line",    icon: ChartLine,    label: "Line" },
-  { type: "scatter", icon: ChartScatter, label: "Scatter" },
-  { type: "pie",     icon: ChartPie,     label: "Pie" },
-] as const;
+const chartButtons: { type: ChartType; icon: typeof ChartBar; label: string }[] = [
+  { type: "bar",      icon: ChartBar,     label: "막대 차트" },
+  { type: "line",     icon: ChartLine,    label: "라인 차트" },
+  { type: "scatter",  icon: ChartScatter, label: "산점도" },
+  { type: "pie",      icon: ChartPie,     label: "파이 차트" },
+  { type: "kpi",      icon: Gauge,        label: "KPI 카드" },
+  { type: "table",    icon: Sheet,        label: "표" },
+  { type: "progress", icon: Target,       label: "목표 진행" },
+];
 
 const ItemGroup = ({
   tables,
@@ -60,7 +63,8 @@ const ItemGroup = ({
             size="icon-lg"
             disabled={disabled}
             onClick={() => addItem(type)}
-            title={`${label} Chart`}
+            title={`${label} 추가`}
+            aria-label={`${label} 추가`}
             className="disabled:opacity-30"
           >
             <Icon className="h-4 w-4" />

@@ -15,6 +15,7 @@ import type { SlotEditorContext } from "./slotEditor";
 export type optionConfig = {
   type: ChartType;
   bind: ItemBind;
+  params?: Record<string, number | null>;
   options?: EChartsOptions;
 };
 
@@ -41,12 +42,13 @@ const ItemOptionDialog = ({
   activeOption: ActiveOption;
   settings: ChartSettings;
   context: SlotEditorContext;
-  onApply: (next: Pick<ChartSettings, "bind" | "options">) => void;
+  onApply: (next: Pick<ChartSettings, "bind" | "options" | "params">) => void;
   close: () => void;
 }) => {
   const [config, setConfig] = useState<optionConfig>(() => ({
     type: settings.type,
     bind: settings.bind,
+    params: settings.params,
     options: settings.options,
   }));
 
@@ -73,7 +75,7 @@ const ItemOptionDialog = ({
         </DialogClose>
         <Button
           onClick={() => {
-            onApply({ bind: config.bind, options: config.options });
+            onApply({ bind: config.bind, params: config.params, options: config.options });
             close();
           }}
         >
