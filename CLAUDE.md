@@ -1,0 +1,73 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## 프로젝트
+
+Self-Service BI 대시보드 빌더: Excel 업로드(정리 단계) → 시트를 Dataset으로 변환 → 템플릿 선택 + 컬럼 매핑 또는 직접 차트 추가 → Drag & Drop 대시보드 구성 → 사용자별 저장. UI 텍스트와 코드 주석은 한국어로 작성되어 있습니다.
+
+## 명령어
+
+```bash
+npm run dev        # React Router 개발 서버 (Vite)
+npm run build      # 프로덕션 빌드 (react-router build)
+npm run start      # ./build/server/index.js 실행
+npm run typecheck  # react-router typegen && tsc — 유일한 정적 검사 (lint/테스트 설정 없음)
+npx drizzle-kit push      # app/server/db/schema.ts를 Postgres에 반영 (DATABASE_URL 사용)
+npx drizzle-kit generate  # ./drizzle 에 마이그레이션 생성
+```
+
+필수 환경변수 (`.env`): `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `DATABASE_URL` (Supabase Postgres, Transaction mode pooler).
+
+## 기술 스택 (실제 사용 중인 것)
+
+React 19 + React Router v7 framework mode (SSR 활성화, `vercelPreset`, Vercel `icn1` 리전에 배포. Dockerfile도 존재). Tailwind v4 + shadcn/ui (new-york 스타일, 컴포넌트는 `app/common/components/ui`, 경로 별칭 `~/*` → `app/*`), 일부 MUI 사용. 차트: `echarts-for-react`. 레이아웃: `flexlayout-react`. Excel 파싱: `xlsx`.
+
+**README의 백엔드 설명은 최신이 아닙니다:** README에는 TypeORM/better-sqlite3로 되어 있지만, 실제 영속화는 **Drizzle ORM + `postgres` (Supabase Postgres)** 입니다. `app/server/db/index.ts`의 `prepare: false`는 Supabase Transaction pooler 때문에 필수이므로 제거하지 마세요.
+
+## 아키텍처
+
+### 라우팅 & 인증
+- 라우트는 `app/routes.ts`에 명시적으로 선언합니다 (파일 기반 라우팅 아님). 페이지는 `app/features/<feature>/pages/`에 위치합니다. `features/datatables`는 존재하지만 라우트에 연결되어 있지 않습니다.
+- 라우트 타입은 생성되는 `./+types/<route>`에서 가져옵니다 (라우트 변경 후 `typecheck`/dev 실행으로 재생성).
+- 서버 전용 코드는 `app/server/*.server.ts`에 있습니다. 인증은 `@supabase/ssr`로 요청 쿠키를 파싱하며, `createSupabaseServerClient`가 반환하는 `responseHeaders`를 Set-Cookie 전달을 위해 응답에 포함해야 합니다.
+- `requireUser(request)` (미인증 시 `/auth/login`으로 리다이렉트) / `getOptionalUser(request)`는 성능을 위해 의도적으로 `getSession()`(네트워크 요청 없이 쿠키를 로컬에서 읽음)을 사용합니다. 특별한 이유가 없다면 유지하세요.
+
+### 클라이언트 데이터 상태는 `root.tsx`에 있음
+업로드된 Dataset은 **DB에 저장되지 않습니다.** root `App` 컴포넌트의 `useState<TableData[]>`에 보관되며, `<Outlet context={{ addNode, deleteNode, dataTables }}>`를 통해 페이지로 전달됩니다 (`useOutletContext`로 사용). 저장된 대시보드를 불러오지 않는 한 새로고침하면 사라집니다 — 전체 페이지 이동(주소 직접 입력 등)도 마찬가지이므로 페이지 간 이동은 `Link`/`navigate`로 합니다.
+- `TableData = { table: TableNode, data: Record<string, string | number | null>[] }`. `TableNode.id`는 시트 이름, `ColumnNode.id`는 `` `${sheetName}_${columnKey}` ``, `parentId = sheetName`, **`ColumnNode.label`이 데이터 행의 키**입니다. `deleteNode`는 id를 쪼개지 않고 노드를 찾아 `label`로 삭제합니다.
+- `ColumnNode.type`은 `'string' | 'number' | 'date'`이며 업로드 정리 단계에서 정해집니다. 날짜 값은 `"YYYY-MM-DD"` 문자열로 저장됩니다.
+- root는 페이지를 `ChartRegistryProvider`로 감쌉니다. 아이템 id를 키로 실제 ECharts 인스턴스를 보관하는 레지스트리이며, 탭셋 헤더의 PNG 다운로드 등에 사용됩니다.
+
+### 엑셀 업로드 (`features/fileupload`)
+- `file-input.tsx`는 시트를 첫 행 헤더로 가정하지 않고 원본 셀 배열(AOA)로 읽습니다 (`cellDates: true`, `header: 1`).
+- `utils/normalizeSheet.ts`(순수 함수)가 "정리 단계"를 담당합니다: 헤더 행 자동 감지(위의 제목 행 건너뜀), 병합된 2줄 헤더 병합, 빈·중복 헤더 이름 정리, 합계·소계 행 감지, 여러 행 기반 타입 추론(`"30,000"`·`"15%"`·`"(1,200)"`→숫자, `N/A`·`-`→빈 값), 값 변환(`convertRows`). 숫자/날짜로 바꿀 수 없는 값은 `null`이 됩니다.
+- `excel-data-table.tsx`에서 사용자가 헤더 행·2줄 헤더·합계 행 제외·컬럼 타입을 수정할 수 있고, 변환된 값이 미리보기로 보입니다.
+
+### 차트 엔진 (`app/engine`) — 슬롯 · 역할 · 매핑
+아이템 설정은 실제 컬럼명을 직접 들고 있지 않습니다. 네 층으로 분리되어 있고, **그릴 때마다** 실제 컬럼으로 해석합니다(late binding):
+
+1. **아이템 슬롯** (`engine/items/specs.ts`의 `ITEM_SPECS`): 아이템 종류별 입력 칸. 예) bar/line/scatter = `x`(dimension) + `values`(measure, 복수), pie = `category` + `value`. dimension은 모든 타입, measure는 `number` 컬럼만 허용(`acceptsType`).
+2. **아이템 설정** `ChartSettings = { type, source, bind, options }` (`types/chart-config.types.ts`). `bind`는 슬롯 key → `SlotValue[]`이고, `SlotValue.ref`는 `{ role }`(템플릿 역할) 또는 `{ column }`(실제 컬럼명)입니다. `agg`/`color`/`digits`/`grain`도 여기에 둡니다 (`types/binding.types.ts`).
+3. **매핑** `DataMapping = { sources: Record<sourceKey, { tableId, columns: Record<roleKey, columnName> }> }`. 템플릿 없이 추가한 아이템은 `sheet:<tableId>` 소스를 쓰고 `{ column }` 참조만 사용합니다.
+4. **해석** `resolveItem(settings, mapping, dataTables)` (`engine/resolve.ts`) → `{ ok, data, config: ResolvedChartConfig }` 또는 `{ ok: false, reason, missingSlots }`. 필수 슬롯이 비면 차트 대신 "데이터 연결 필요" 안내가 표시됩니다.
+
+이후 `runEngine(rawData, type, resolvedConfig)` → `groupBy` → `aggregate` → (날짜 차원이면 시간 순 정렬) → `buildEChartsOptions` (pie는 `charts/pieChart.ts`, 그 외는 `charts/axisChart.ts`).
+- 집계 결과 행의 키는 `label ?? field`입니다. 빌더도 같은 키로 읽어야 합니다. 같은 컬럼을 다른 집계로 두 번 쓰면 `resolveItem`이 라벨을 `컬럼 (agg)`로 구분합니다.
+- `aggregate`는 빈 값(`null`, `''`)을 0이 아니라 "값 없음"으로 보고 sum/avg/min/max에서 제외합니다. `count`는 행 수입니다.
+- **날짜 묶기**: dimension에 연결된 컬럼의 타입이 `date`일 때만 `SlotValue.grain`(기본 `month`)을 적용합니다. `utils/dateGrain.ts`의 `bucketDate`가 `2025-01-15`/`2025-W03`(ISO 주차)/`2025-01`/`2025-Q1`/`2025`로 바꾸며, 이 라벨은 문자열 정렬이 곧 시간 순서입니다. 날짜가 빈 행은 날짜 차트에서 제외됩니다.
+- 새 아이템 타입 추가 시: `ChartType` 확장 → `ITEM_SPECS`에 슬롯 선언 → `engine/charts`에 빌더와 기본 옵션(`createDefaultOptions`) 추가 → `buildEChartsOptions`에 연결 → 렌더 컴포넌트(현재는 공통 `chartItem.tsx`) → `ItemGroup` 버튼과 `CHART_OPTION_SUPPORT`. 슬롯 편집 UI(`slotEditor.tsx`)와 템플릿 매핑·미리보기는 슬롯 정의를 보고 자동으로 따라옵니다.
+
+### 대시보드 (`features/datavisualization`)
+- `useLayoutItems`는 함께 동기화되어야 하는 세 상태를 관리합니다: flexlayout `Model`, `chartConfigs: Record<itemId, ChartSettings>`, `mapping: DataMapping`. 아이템 id는 `item-<type>-<n>`이며 탭의 `component`가 차트 타입입니다.
+- `visualization.tsx`가 `resolveItem` 결과를 `useMemo`로 계산해 `ChartItem`(bar/line/scatter/pie 공통)에 넘깁니다. 차트 클릭(xAxis/yAxis/title/series) → `ItemOptionDialog` → 축·제목 다이얼로그 또는 `DataDialog`(`SlotEditor`)에서 슬롯과 표현 옵션을 수정 → `updateItemConfigBatch`.
+- ECharts는 SSR에서 렌더하지 않습니다 (`echarts-for-react` default import가 서버에서는 모듈 객체로 들어와 오류). 새 화면에서 차트를 쓸 때는 마운트 후에만 렌더하세요 (`template-preview.tsx` 참고).
+- 저장: 페이지 `action`이 `dashboards` 테이블에 `layoutJson = model.toJson()`, `chartsJson = { version: 2, chartConfigs, mapping, dataTables, templateId }`를 저장합니다 — 원본 데이터셋이 `chartsJson`에 포함됩니다. `/visualization?dashboardId=…`는 `items/utils/savedDashboard.ts`의 `loadSavedDashboard`로 복원하며, 버전이 없는 v1 저장본(아이템마다 `dataMapping` 컬럼 목록)은 `{ column }` 참조로 자동 변환합니다. `saveDashboard`는 항상 insert만 합니다 (아직 update 경로 없음).
+
+### 템플릿 (`features/templates`)
+- `data/templates.ts`에 코드로 정의합니다: `sources`(필요한 시트와 역할 `TemplateRole` 목록, 역할마다 자동 매핑 `hints`와 샘플 생성 규칙 `sample`), `items`(슬롯에 역할을 연결한 `bind`), `layout`(`LayoutSpec`: 루트는 가로, 중첩될 때마다 세로↔가로 교대).
+- `/templates` 갤러리 → `/templates/:templateId` 매핑 화면(`autoMap`으로 시트·컬럼 자동 추천, 텍스트 역할은 날짜 컬럼도 허용) → `navigate('/visualization', { state: { template: { templateId, mapping } } })` → `instantiateTemplate`이 역할 참조를 그대로 복사해 초기 상태를 만듭니다.
+- `utils/sampleData.ts`의 `buildSampleDataset`은 시드 고정 샘플 30행과 그에 정확히 맞는 매핑을 만듭니다 (시트명 = `source.label`, 컬럼명 = `role.label`). 갤러리 미리보기(`template-preview.tsx`, 대시보드와 같은 `resolveItem`→`runEngine` 경로)와 샘플 엑셀(`utils/sampleExcel.ts`, "사용 방법" 시트 + 데이터 시트)이 모두 이를 사용하므로, **역할 라벨을 바꾸면 샘플 엑셀의 컬럼명도 바뀝니다.**
+
+### 검증
+테스트 러너가 없습니다. 엔진·정리 단계·템플릿 로직은 순수 함수라서, `npx esbuild <script>.ts --bundle --platform=node --format=esm --alias:~=./app --packages=external`로 번들해 `node`로 실행하는 방식으로 확인할 수 있습니다 (번들 결과는 프로젝트 루트에 두고 실행 후 삭제 — 외부 패키지 해석 때문). 로그인이 필요한 화면은 `npm run dev`로 직접 확인합니다.
