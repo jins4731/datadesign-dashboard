@@ -14,9 +14,13 @@ const ProgressItem = (props: ItemProps) => {
 
   return (
     <WidgetFrame {...props}>
-      {/* 위쪽 정렬: 공간이 좁을 때 가운데 정렬이면 내용이 제목 위로 넘침 */}
+      {/*
+        세로 가운데 정렬: 내용 묶음에 my-auto 를 주면 공간이 있으면 가운데, 좁으면 위쪽부터 채움
+        (justify-center 는 좁을 때 내용이 제목 위로 넘침)
+      */}
       {progress && (
-        <div className={`flex h-full flex-col overflow-hidden ${compact ? "gap-1 pt-0.5" : "gap-2 pt-2"}`}>
+        <div className="flex h-full flex-col overflow-hidden">
+        <div className={`my-auto flex flex-col ${compact ? "gap-1 pt-0.5" : "gap-2"}`}>
           {progress.ratio === null ? (
             <div className={`text-muted-foreground ${compact ? "text-[9px]" : "text-sm"}`}>
               실적 {fmt(progress.actual)} ·{" "}
@@ -53,6 +57,7 @@ const ProgressItem = (props: ItemProps) => {
               )}
             </>
           )}
+        </div>
         </div>
       )}
     </WidgetFrame>
