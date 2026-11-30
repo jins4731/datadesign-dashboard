@@ -40,7 +40,14 @@ export function SiteFooter({ isLoggedIn }: { isLoggedIn: boolean }) {
       </div>
 
       <div className="border-t border-zinc-800">
-        <p className="mx-auto max-w-6xl px-6 py-6 text-xs">© {new Date().getFullYear()} Sheetboard. All rights reserved.</p>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-6 text-xs">
+          <p>© {new Date().getFullYear()} Sheetboard. All rights reserved.</p>
+          <nav aria-label="약관 및 정책" className="flex gap-4">
+            <Link to="/terms" className="transition-colors hover:text-white">이용약관</Link>
+            {/* 개인정보처리방침은 이용자가 쉽게 찾도록 강조해 표시 */}
+            <Link to="/privacy" className="font-semibold text-zinc-200 transition-colors hover:text-white">개인정보처리방침</Link>
+          </nav>
+        </div>
       </div>
     </footer>
   );
