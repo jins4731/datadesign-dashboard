@@ -8,7 +8,7 @@ import type { ChartSettings } from "../types/chart-config.types";
 import { aggregateRows } from "../utils/aggregateRows";
 
 /**
- * 차트가 "무엇을" 칠하는지 = 모양 창의 색상 칸이 무엇을 보여줄지.
+ * 차트가 "무엇을" 칠하는지 = 설정 창 [표시·색상] 탭의 색상 칸이 무엇을 보여줄지.
  * 기본 색은 각 차트 빌더와 같은 함수(pivotBySeries, toTreeNodes …)로 계산해 창과 차트가 어긋나지 않게 함.
  */
 export type ColorTarget =

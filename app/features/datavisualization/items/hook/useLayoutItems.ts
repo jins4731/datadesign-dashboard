@@ -110,6 +110,11 @@ export function useLayoutItems(initial?: DashboardInitial) {
     }));
   };
 
+  /** 아이템 설정 통째로 바꾸기 (설정 패널 "취소" 때 연 시점 상태로 되돌림 — 병합하면 새로 생긴 키가 남으므로) */
+  const replaceItemConfig = (id: string, config: ChartSettings) => {
+    setChartConfigs((prev) => (prev[id] ? { ...prev, [id]: config } : prev));
+  };
+
   const getItemConfig = <T = any>(
     id: string,
     key?: string
@@ -128,6 +133,7 @@ export function useLayoutItems(initial?: DashboardInitial) {
     removeItem,
     updateItemConfig,
     updateItemConfigBatch,
+    replaceItemConfig,
     getItemConfig,
   };
 }

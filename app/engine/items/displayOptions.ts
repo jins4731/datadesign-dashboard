@@ -32,7 +32,7 @@ const stacked: DisplayOptionSpec = {
 };
 
 /**
- * 차트별 표시 옵션 (모양 창의 "표시" 칸). 저장 위치는 ChartSettings.display.
+ * 차트별 표시 옵션 (설정 창 [표시·색상] 탭의 "표시" 칸). 저장 위치는 ChartSettings.display.
  * 새 옵션은 여기 선언하고 해당 차트 빌더에서 display 값을 읽으면 창은 자동으로 따라옴.
  */
 export const DISPLAY_OPTIONS: Partial<Record<ChartType, DisplayOptionSpec[]>> = {

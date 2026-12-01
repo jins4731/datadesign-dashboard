@@ -4,7 +4,7 @@ import type { DisplayContext, DisplayOptionSpec } from "~/engine/items/displayOp
 import type { ChartDisplay } from "~/engine/types/chart-config.types";
 
 /**
- * 모양 창의 "표시" 칸: DISPLAY_OPTIONS 선언을 보고 켜기/끄기, 고르기, 숫자 입력을 그림.
+ * 설정 창 [표시·색상] 탭의 "표시" 칸: DISPLAY_OPTIONS 선언을 보고 켜기/끄기, 고르기, 숫자 입력을 그림.
  * 값이 없으면 선언의 기본값으로 보여 줌 (저장은 바꾼 것만 display 에)
  */
 export function DisplayOptionsEditor({
@@ -22,7 +22,7 @@ export function DisplayOptionsEditor({
   if (visible.length === 0) return null;
 
   return (
-    <div className="divide-y rounded-xl border bg-background px-3">
+    <div className="divide-y">
       {visible.map((spec) => {
         const id = `display-${spec.key}`;
         const current = display?.[spec.key];
