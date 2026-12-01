@@ -12,6 +12,8 @@ export const ITEM_COMPONENTS: Record<ChartType, ComponentType<ItemProps>> = {
   line: ChartItem,
   scatter: ChartItem,
   pie: ChartItem,
+  funnel: ChartItem,
+  calendar: ChartItem,
   kpi: KpiItem,
   table: TableItem,
   progress: ProgressItem,

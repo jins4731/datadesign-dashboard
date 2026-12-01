@@ -152,7 +152,7 @@ const SlotEditor = ({
                     </SelectContent>
                   </Select>
 
-                  {slot.kind !== "measure" && value && columnTypeOf(value) === "date" && (
+                  {slot.kind !== "measure" && !slot.grain && value && columnTypeOf(value) === "date" && (
                     <Select
                       value={value.grain ?? DEFAULT_DATE_GRAIN}
                       onValueChange={(grain) => updateRow(index, { grain: grain as DateGrain })}

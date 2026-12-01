@@ -21,6 +21,8 @@ import {
 } from "./types/chart-config.types";
 import { createAxisChartOptions } from "./charts/axisChart";
 import { createPieChartOptions } from "./charts/pieChart";
+import { createFunnelChartOptions } from "./charts/funnelChart";
+import { createCalendarChartOptions } from "./charts/calendarChart";
 
 export type ResolveResult =
   | { ok: true; table: TableNode; data: any[]; config: ResolvedChartConfig }
@@ -71,7 +73,7 @@ export function resolveItem(
       if (slot.kind === 'dimension' || slot.kind === 'date') {
         usedKeys.add(column);
         // 같은 매핑이라도 연결된 컬럼이 날짜일 때만 단위로 묶음 (텍스트 "2025-01" 같은 컬럼은 그대로)
-        const grain = columnTypes.get(column) === 'date' ? value.grain ?? DEFAULT_DATE_GRAIN : undefined;
+        const grain = columnTypes.get(column) === 'date' ? slot.grain ?? value.grain ?? DEFAULT_DATE_GRAIN : undefined;
         dimensions.push({
           field: column,
           label: column,
@@ -124,7 +126,7 @@ export function createDefaultBind(type: ChartType, table: TableNode | undefined)
       bind[slot.key] = [{ ref: columnRef(firstText.label), sort: 'asc' }];
     }
     if (slot.kind === 'date' && firstDate) {
-      bind[slot.key] = [{ ref: columnRef(firstDate.label), grain: DEFAULT_DATE_GRAIN }];
+      bind[slot.key] = [{ ref: columnRef(firstDate.label), grain: slot.grain ?? DEFAULT_DATE_GRAIN }];
     }
     if (slot.kind === 'measure' && firstNumber) {
       bind[slot.key] = [{ ref: columnRef(firstNumber.label), agg: 'sum', digits: 2, color: DEFAULT_COLORS[0] }];
@@ -137,6 +139,8 @@ const WIDGET_DEFAULT_TITLES: Record<WidgetType, string> = { kpi: 'KPI', table: '
 
 export function createDefaultOptions(type: ChartType): EChartsOptions {
   if (type === 'pie') return createPieChartOptions();
+  if (type === 'funnel') return createFunnelChartOptions();
+  if (type === 'calendar') return createCalendarChartOptions();
   if (isEChartType(type)) return createAxisChartOptions(type);
   // ECharts 가 아닌 아이템은 제목만 사용
   return {

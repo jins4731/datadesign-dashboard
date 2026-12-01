@@ -43,6 +43,8 @@ export const CHART_OPTION_SUPPORT: Record<ChartType, ActiveOption['componentType
   line: ['xAxis', 'yAxis', 'series'],
   scatter: ['xAxis', 'yAxis', 'series'],
   pie: ['series'],
+  funnel: ['series'],
+  calendar: ['series'],
   // 'series' = 항목 설정(제목·데이터) 창. 모든 항목은 패널 머리글의 설정 버튼으로도 엶
   kpi: ['series'],
   table: ['series'],

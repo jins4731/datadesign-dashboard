@@ -95,6 +95,8 @@ export interface Series {
   };
   colorBy?: 'series' | 'data';
   itemStyle?: {
+    /** borderWidth, borderRadius 등 나머지 ECharts itemStyle 옵션 */
+    [key: string]: unknown;
     color?: string;
     borderType?: 'solid' | 'dashed' | 'dotted';
     borderColor?: string;
