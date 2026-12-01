@@ -88,6 +88,14 @@ export const ITEM_SPECS: Record<ChartType, ItemSpec> = {
       { key: 'value', label: '값', kind: 'measure', multiple: false, required: true },
     ],
   },
+  map: {
+    label: '지도 (시도)',
+    slots: [
+      // "서울", "서울특별시", "서울특별시 강남구" 등을 2026년 기준 정식 시도 이름으로 맞춤 (utils/regionName.ts)
+      { key: 'region', label: '지역 (시도)', kind: 'dimension', multiple: false, required: true },
+      { key: 'value', label: '값', kind: 'measure', multiple: false, required: true },
+    ],
+  },
   kpi: {
     label: 'KPI 카드',
     slots: [

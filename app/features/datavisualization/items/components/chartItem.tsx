@@ -1,6 +1,7 @@
 import React from "react";
 import ReactEcharts from "echarts-for-react";
 import { fitCalendar } from "~/engine/charts/calendarChart";
+import { ensureKoreaMap, isKoreaMapReady } from "~/engine/geo/registerKoreaMap";
 import { runEngine } from "~/engine/runEngine";
 import { isEChartType } from "~/engine/types/chart-config.types";
 import { useChartRegistry } from "../../hooks/useChartRegistry";
@@ -30,6 +31,19 @@ const ChartItem = ({ id, settings, resolved, openOption }: ItemProps) => {
     return () => observer.disconnect();
   }, [type, option]);
 
+  // 지도: 시도 지도를 처음 쓸 때 불러와 등록한 뒤에 그림 (등록 전에 그리면 ECharts 오류)
+  const [mapReady, setMapReady] = React.useState(isKoreaMapReady);
+  React.useEffect(() => {
+    if (type !== "map" || mapReady) return;
+    let alive = true;
+    ensureKoreaMap()
+      .then(() => alive && setMapReady(true))
+      .catch((error) => console.error("[map] 시도 지도를 불러오지 못했습니다", error));
+    return () => {
+      alive = false;
+    };
+  }, [type, mapReady]);
+
   const fitted = React.useMemo(
     () => (option && type === "calendar" && size ? fitCalendar(option, size) : option),
     [option, type, size],
@@ -37,6 +51,9 @@ const ChartItem = ({ id, settings, resolved, openOption }: ItemProps) => {
 
   if (!resolved.ok || !option || !fitted) {
     return <MissingData id={id} resolved={resolved} openOption={openOption} />;
+  }
+  if (type === "map" && !mapReady) {
+    return <div className="flex h-full items-center justify-center text-xs text-muted-foreground">지도를 불러오는 중…</div>;
   }
 
   const onEvents = {

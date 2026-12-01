@@ -6,6 +6,7 @@ import { buildFunnelChart } from "./funnelChart";
 import { buildCalendarChart } from "./calendarChart";
 import { buildHeatmapChart } from "./heatmapChart";
 import { buildTreemapChart } from "./treemapChart";
+import { buildMapChart } from "./mapChart";
 
 export function buildEChartsOptions(
   type: EChartType,
@@ -19,5 +20,6 @@ export function buildEChartsOptions(
   if (type === 'calendar') return buildCalendarChart(aggregated, config);
   if (type === 'heatmap') return buildHeatmapChart(aggregated, config);
   if (type === 'treemap') return buildTreemapChart(aggregated, config);
+  if (type === 'map') return buildMapChart(aggregated, config);
   return buildAxisChart(type, aggregated, config);
 }
