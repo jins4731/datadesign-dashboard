@@ -7,6 +7,7 @@ import { buildCalendarChart } from "./calendarChart";
 import { buildHeatmapChart } from "./heatmapChart";
 import { buildTreemapChart } from "./treemapChart";
 import { buildMapChart } from "./mapChart";
+import { buildWaterfallChart } from "./waterfallChart";
 
 export function buildEChartsOptions(
   type: EChartType,
@@ -21,5 +22,6 @@ export function buildEChartsOptions(
   if (type === 'heatmap') return buildHeatmapChart(aggregated, config);
   if (type === 'treemap') return buildTreemapChart(aggregated, config);
   if (type === 'map') return buildMapChart(aggregated, config);
+  if (type === 'waterfall') return buildWaterfallChart(aggregated, config);
   return buildAxisChart(type, aggregated, config);
 }

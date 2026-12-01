@@ -96,6 +96,14 @@ export const ITEM_SPECS: Record<ChartType, ItemSpec> = {
       { key: 'value', label: '값', kind: 'measure', multiple: false, required: true },
     ],
   },
+  waterfall: {
+    label: '워터폴',
+    slots: [
+      // 엑셀에 적힌 순서대로 이어 붙임 (날짜 항목이면 시간 순)
+      { key: 'category', label: '항목', kind: 'dimension', multiple: false, required: true },
+      { key: 'value', label: '증감 값', kind: 'measure', multiple: false, required: true },
+    ],
+  },
   kpi: {
     label: 'KPI 카드',
     slots: [

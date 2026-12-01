@@ -3,13 +3,13 @@ import type { ItemBind } from "./binding.types";
 import type { Dataset, Legend, PieSeries, Series, Title, Tooltip, Xaxis, Yaxis } from "./echart-options.types";
 
 /** ECharts 로 그리는 차트 */
-export type EChartType = 'bar' | 'line' | 'scatter' | 'pie' | 'funnel' | 'calendar' | 'heatmap' | 'treemap' | 'map';
+export type EChartType = 'bar' | 'line' | 'scatter' | 'pie' | 'funnel' | 'calendar' | 'heatmap' | 'treemap' | 'map' | 'waterfall';
 /** ECharts 가 아닌 React 로 직접 그리는 아이템 */
 export type WidgetType = 'kpi' | 'table' | 'progress';
 /** 대시보드 아이템 종류 */
 export type ChartType = EChartType | WidgetType;
 
-export const ECHART_TYPES: EChartType[] = ['bar', 'line', 'scatter', 'pie', 'funnel', 'calendar', 'heatmap', 'treemap', 'map'];
+export const ECHART_TYPES: EChartType[] = ['bar', 'line', 'scatter', 'pie', 'funnel', 'calendar', 'heatmap', 'treemap', 'map', 'waterfall'];
 export const isEChartType = (type: ChartType): type is EChartType => (ECHART_TYPES as string[]).includes(type);
 
 /** ECharts 라이브러리에 직접 전달되는 옵션 객체 */
@@ -53,6 +53,10 @@ export interface ChartDisplay {
   stacked?: boolean;
   /** 막대를 가로로 (순위·긴 이름에 적합). 막대 차트만 */
   horizontal?: boolean;
+  /** 워터폴: 끝에 합계 막대 (기본 true) */
+  showTotal?: boolean;
+  /** 워터폴: 첫 항목을 시작값(합계 막대)으로 */
+  firstAsTotal?: boolean;
 }
 
 /** 엔진(차트 빌더)에 들어가는 형태: 슬롯을 실제 컬럼으로 바꾼 결과 */

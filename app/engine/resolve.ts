@@ -26,6 +26,7 @@ import { createCalendarChartOptions } from "./charts/calendarChart";
 import { createHeatmapChartOptions } from "./charts/heatmapChart";
 import { createTreemapChartOptions } from "./charts/treemapChart";
 import { createMapChartOptions } from "./charts/mapChart";
+import { createWaterfallChartOptions } from "./charts/waterfallChart";
 
 export type ResolveResult =
   | { ok: true; table: TableNode; data: any[]; config: ResolvedChartConfig }
@@ -160,6 +161,7 @@ export function createDefaultOptions(type: ChartType): EChartsOptions {
   if (type === 'heatmap') return createHeatmapChartOptions();
   if (type === 'treemap') return createTreemapChartOptions();
   if (type === 'map') return createMapChartOptions();
+  if (type === 'waterfall') return createWaterfallChartOptions();
   if (isEChartType(type)) return createAxisChartOptions(type);
   // ECharts 가 아닌 아이템은 제목만 사용
   return {

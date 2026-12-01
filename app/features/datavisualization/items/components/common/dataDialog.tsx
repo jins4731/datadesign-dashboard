@@ -78,6 +78,28 @@ const DataDialog = ({ config, setConfig, context }: OptionDialogProps) => {
         </div>
       )}
 
+      {/* 워터폴 표시 방식 */}
+      {config.type === "waterfall" && (
+        <div className="rounded-xl border p-3 space-y-2">
+          <Label className="font-semibold">표시 방식</Label>
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={config.display?.showTotal !== false}
+              onCheckedChange={(v) => setDisplay({ showTotal: v === true })}
+            />
+            끝에 합계 막대
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={Boolean(config.display?.firstAsTotal)}
+              onCheckedChange={(v) => setDisplay({ firstAsTotal: v === true })}
+            />
+            첫 항목을 시작값으로
+            <span className="text-xs text-muted-foreground">(예: 전월 매출 → 요인들 → 이번 달 매출)</span>
+          </label>
+        </div>
+      )}
+
       {/* 엑셀 컬럼이 아닌 직접 입력 값 (예: 목표값) */}
       {spec.params?.map((param) => (
         <div key={param.key} className="rounded-xl border p-3 space-y-1.5">

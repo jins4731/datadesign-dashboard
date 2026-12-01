@@ -48,6 +48,8 @@ export const CHART_OPTION_SUPPORT: Record<ChartType, ActiveOption['componentType
   heatmap: ['series'],
   treemap: ['series'],
   map: ['series'],
+  // X축은 항목 순서라 설정할 것이 없고, Y축 이름만 바꿀 수 있음
+  waterfall: ['yAxis', 'series'],
   // 'series' = 항목 설정(제목·데이터) 창. 모든 항목은 패널 머리글의 설정 버튼으로도 엶
   kpi: ['series'],
   table: ['series'],
