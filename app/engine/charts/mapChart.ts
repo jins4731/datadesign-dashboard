@@ -1,5 +1,5 @@
 import { DEFAULT_TEXT_STYLE } from "../default/echart-options.defaults";
-import { CHART_FONT, CHART_INK, chartTooltip, EMPTY_CELL, escapeHtml, SEQUENTIAL_VIOLET } from "./chartStyle";
+import { CHART_FONT, CHART_INK, chartTooltip, EMPTY_CELL, escapeHtml, sequentialColors } from "./chartStyle";
 import type { AggregatedRow } from "../types/aggregation.types";
 import type { EChartsOptions, ResolvedChartConfig } from "../types/chart-config.types";
 import type { Series } from "../types/echart-options.types";
@@ -119,7 +119,7 @@ export function buildMapChart(aggregated: AggregatedRow[], config: ResolvedChart
       // 범례에 마우스를 올렸을 때 표시되는 값
       formatter: (v: number) => formatNumber(v),
       textStyle: { color: CHART_INK.axisLabel, fontSize: 11 },
-      inRange: { color: SEQUENTIAL_VIOLET },
+      inRange: { color: sequentialColors(config.style?.colors?.scheme, config.style?.colors?.schemeColor) },
     },
     tooltip: chartTooltip({
       trigger: 'item',

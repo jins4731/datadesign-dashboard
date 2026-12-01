@@ -10,6 +10,8 @@ type AxisChartType = 'bar' | 'line' | 'scatter';
 /** 범주형 팔레트 색 수(8). 구분 값이 이보다 많으면 나머지는 "기타"로 묶음 (색을 반복하거나 새로 만들지 않음) */
 const MAX_SERIES = DEFAULT_COLORS.length;
 export const OTHER_SERIES = '기타';
+/** "기타" 묶음은 범주색을 쓰지 않고 중립 회색 */
+export const OTHER_COLOR = '#a1a1aa';
 
 /** 차트에 그릴 시리즈 하나: 범례 이름, dataset 에서 값을 읽을 키, 색 */
 interface SeriesDef {
@@ -34,6 +36,8 @@ export function pivotBySeries(
    * - false(평균·최대·최소): 빈칸은 그대로 두고(0으로 채우면 왜곡), "기타"는 묶인 값들의 평균(근사)
    */
   additive = true,
+  /** 사용자가 고른 항목별 색 (이름 → 색). 없으면 이름 순서대로 팔레트 색 */
+  colorOverrides: Record<string, string> = {},
 ): { source: AggregatedRow[]; defs: SeriesDef[] } {
   const totals = new Map<string, number>();
   for (const row of rows) {
@@ -81,7 +85,11 @@ export function pivotBySeries(
 
   return {
     source,
-    defs: names.map((name, i) => ({ name, key: keyOf(name), color: DEFAULT_COLORS[i % DEFAULT_COLORS.length] })),
+    defs: names.map((name, i) => ({
+      name,
+      key: keyOf(name),
+      color: colorOverrides[name] ?? (name === OTHER_SERIES && folded ? OTHER_COLOR : DEFAULT_COLORS[i % DEFAULT_COLORS.length]),
+    })),
   };
 }
 
@@ -110,7 +118,7 @@ export function buildAxisChart(
   let defs: SeriesDef[];
   const firstMeasure = selectedMeasures[0];
   if (seriesDim && firstMeasure) {
-    const pivot = pivotBySeries(aggregated, dimensionKey, seriesDim.label ?? seriesDim.field, firstMeasure.label ?? firstMeasure.field, firstMeasure.agg === 'sum' || firstMeasure.agg === 'count');
+    const pivot = pivotBySeries(aggregated, dimensionKey, seriesDim.label ?? seriesDim.field, firstMeasure.label ?? firstMeasure.field, firstMeasure.agg === 'sum' || firstMeasure.agg === 'count', config.style?.colors?.byCategory);
     source = pivot.source;
     defs = pivot.defs;
   } else {

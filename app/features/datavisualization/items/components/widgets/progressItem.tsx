@@ -6,6 +6,8 @@ import { WidgetFrame, type ItemProps } from "./widgetFrame";
 /** 목표 진행: 실적 / 목표값 막대 */
 const ProgressItem = (props: ItemProps) => {
   const { id, settings, resolved, openOption, compact } = props;
+  // 목표 달성(100% 이상)은 상태 색(초록)으로 고정, 그 전에는 고른 색 또는 브랜드 색
+  const color = settings.style?.colors?.single;
   const progress = useMemo(
     () => (resolved.ok ? computeProgress(resolved.data, resolved.config, settings.params?.target) : null),
     [resolved, settings.params?.target],
@@ -44,8 +46,11 @@ const ProgressItem = (props: ItemProps) => {
               </div>
               <div className={`w-full overflow-hidden rounded-full bg-muted ${compact ? "h-1.5" : "h-3"}`}>
                 <div
-                  className={`h-full rounded-full transition-[width] ${progress.ratio >= 1 ? "bg-emerald-500" : "bg-primary"}`}
-                  style={{ width: `${Math.min(progress.ratio, 1) * 100}%` }}
+                  className={`h-full rounded-full transition-[width] ${progress.ratio >= 1 ? "bg-emerald-500" : color ? "" : "bg-primary"}`}
+                  style={{
+                    width: `${Math.min(progress.ratio, 1) * 100}%`,
+                    ...(progress.ratio < 1 && color ? { backgroundColor: color } : {}),
+                  }}
                 />
               </div>
               {!compact && (

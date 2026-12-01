@@ -39,20 +39,21 @@ export const DEFAULT_COLORS = [
 ];
 
 export const CHART_OPTION_SUPPORT: Record<ChartType, ActiveOption['componentType'][]> = {
-  bar: ['xAxis', 'yAxis', 'series'],
-  line: ['xAxis', 'yAxis', 'series'],
-  scatter: ['xAxis', 'yAxis', 'series'],
-  pie: ['series'],
-  funnel: ['series'],
-  calendar: ['series'],
-  heatmap: ['series'],
-  treemap: ['series'],
-  map: ['series'],
+  // 'style' = 모양(색 등) 창. 패널 머리글의 🎨 버튼
+  bar: ['xAxis', 'yAxis', 'series', 'style'],
+  line: ['xAxis', 'yAxis', 'series', 'style'],
+  scatter: ['xAxis', 'yAxis', 'series', 'style'],
+  pie: ['series', 'style'],
+  funnel: ['series', 'style'],
+  calendar: ['series', 'style'],
+  heatmap: ['series', 'style'],
+  treemap: ['series', 'style'],
+  map: ['series', 'style'],
   // X축은 항목 순서라 설정할 것이 없고, Y축 이름만 바꿀 수 있음
-  waterfall: ['yAxis', 'series'],
+  waterfall: ['yAxis', 'series', 'style'],
   // 'series' = 항목 설정(제목·데이터) 창. 모든 항목은 패널 머리글의 설정 버튼으로도 엶
-  kpi: ['series'],
+  kpi: ['series', 'style'],
   table: ['series'],
-  progress: ['series'],
+  progress: ['series', 'style'],
 };
 

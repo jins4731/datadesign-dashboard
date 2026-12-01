@@ -1,5 +1,6 @@
 import type { DimensionField, FilterRule, MeasureField } from "./aggregation.types";
 import type { ItemBind } from "./binding.types";
+import type { SequentialScheme } from "../charts/chartStyle";
 import type { Dataset, Legend, PieSeries, Series, Title, Tooltip, Xaxis, Yaxis } from "./echart-options.types";
 
 /** ECharts 로 그리는 차트 */
@@ -46,6 +47,26 @@ export interface ChartSettings {
   options?: EChartsOptions;
   /** 막대·라인 표시 방식 (누적, 가로) */
   display?: ChartDisplay;
+  /** 모양 (색 등). 값별 색은 하위 호환을 위해 bind 의 SlotValue.color 에 둠 */
+  style?: ItemStyle;
+}
+
+/** 차트가 칠하는 대상별 색 지정 (engine/style/colors.ts 의 getColorTarget 참고) */
+export interface ItemColors {
+  /** 항목별 색: 파이 조각·구분 값·트리맵 상위 분류 이름 → 색 */
+  byCategory?: Record<string, string>;
+  /** 단색: 퍼널·트리맵(하위 분류 없음)·KPI·목표 진행 */
+  single?: string;
+  /** 색 계열: 히트맵·달력·지도 */
+  scheme?: SequentialScheme;
+  /** scheme 이 'custom' 일 때 계열을 만드는 기준 색 */
+  schemeColor?: string;
+  /** 워터폴 */
+  waterfall?: { increase?: string; decrease?: string; total?: string };
+}
+
+export interface ItemStyle {
+  colors?: ItemColors;
 }
 
 export interface ChartDisplay {
@@ -67,4 +88,5 @@ export interface ResolvedChartConfig {
   };
   options?: EChartsOptions;
   display?: ChartDisplay;
+  style?: ItemStyle;
 }

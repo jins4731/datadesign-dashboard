@@ -57,7 +57,7 @@ export function buildFunnelChart(aggregated: AggregatedRow[], config: ResolvedCh
 
   const stages = toFunnelStages(aggregated, dimension.label ?? dimension.field, measure.label ?? measure.field);
   const byName = new Map(stages.map((s) => [s.name, s]));
-  const base = DEFAULT_COLORS[0];
+  const base = config.style?.colors?.single ?? DEFAULT_COLORS[0];
   const last = Math.max(stages.length - 1, 1);
 
   const series: Series[] = [{

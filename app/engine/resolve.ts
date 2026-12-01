@@ -111,7 +111,7 @@ export function resolveItem(
     ok: true,
     table,
     data: dataTable.data,
-    config: { dataMapping: { dimensions, measures }, options: settings.options, display: settings.display },
+    config: { dataMapping: { dimensions, measures }, options: settings.options, display: settings.display, style: settings.style },
   };
 }
 

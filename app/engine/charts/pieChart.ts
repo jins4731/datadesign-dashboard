@@ -13,6 +13,7 @@ export function buildPieChart(
   config: ResolvedChartConfig
 ): EChartsOptions {
   const { dataMapping, options } = config;
+  const colorOverrides = config.style?.colors?.byCategory ?? {};
   const dimension = dataMapping.dimensions.find(d => d.isSelected);
   const measure = dataMapping.measures.find(m => m.isSelected);
 
@@ -43,12 +44,15 @@ export function buildPieChart(
     },
     labelLine: { length: 8, length2: 10, lineStyle: { color: '#d4d4d8' } },
     emphasis: { scaleSize: 4, label: { fontWeight: 'bold' } },
-    data: aggregated.map((row, i) => ({
+    data: aggregated.map((row, i) => {
       // aggregate() 는 label ?? field 를 키로 행을 만든다
-      name: row[dimension.label ?? dimension.field] as string,
-      value: row[measure.label ?? measure.field] as number,
-      itemStyle: { color: DEFAULT_COLORS[i % DEFAULT_COLORS.length] }
-    }))
+      const name = String(row[dimension.label ?? dimension.field] ?? '');
+      return {
+        name,
+        value: row[measure.label ?? measure.field] as number,
+        itemStyle: { color: colorOverrides[name] ?? DEFAULT_COLORS[i % DEFAULT_COLORS.length] },
+      };
+    })
   }];
 
   return {

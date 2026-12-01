@@ -13,7 +13,8 @@ import ItemGroup from '../items/components/common/itemGroup';
 import type { SlotEditorContext } from "../items/components/common/slotEditor";
 import { loadSavedDashboard, type SavedChartsJson } from "../items/utils/savedDashboard";
 import { resolveItem, type ResolveResult } from "~/engine/resolve";
-import { ChevronDown, Download, Save, Settings2, Trash2 } from 'lucide-react';
+import { ChevronDown, Download, Palette, Save, Settings2, Trash2 } from 'lucide-react';
+import { CHART_OPTION_SUPPORT } from "~/engine/default/echart-options.defaults";
 import { Button } from "~/common/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "~/common/components/ui/dialog";
 import { Input } from "~/common/components/ui/input";
@@ -197,12 +198,14 @@ const Visualization = () => {
   }, [chartConfigs, mapping, dataTables]);
 
   /** 옵션 다이얼로그에서 고를 수 있는 시트 컬럼과 템플릿 역할 */
-  const getSlotContext = (settings: ChartSettings): SlotEditorContext => {
+  const getSlotContext = (settings: ChartSettings, itemId?: string): SlotEditorContext => {
     const source = mapping.sources[settings.source];
     const table = dataTables.find((dt) => dt.table.id === source?.tableId)?.table;
     const templateSource = template?.sources.find((s) => s.key === settings.source);
     return {
       table,
+      // 모양 창이 항목별 색 목록(파이 조각·구분 값 등)을 만들 때 사용
+      resolved: itemId ? resolvedItems[itemId] : undefined,
       roles: (templateSource?.roles ?? []).map((role) => ({
         key: role.key,
         label: role.label,
@@ -290,6 +293,22 @@ const Visualization = () => {
         <Settings2 className="h-4 w-4" />
       </button>,
     );
+    // 모양(색 등): 바꿀 것이 있는 항목만
+    if (settings && CHART_OPTION_SUPPORT[settings.type].includes('style')) {
+      renderValues.buttons.push(
+        <button
+          key="style"
+          type="button"
+          title="모양"
+          aria-label="모양"
+          className={iconButton}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={() => setDialogState({ id, componentType: "style" })}
+        >
+          <Palette className="h-4 w-4" />
+        </button>,
+      );
+    }
     if (settings && isEChartType(settings.type)) {
       renderValues.buttons.push(
         <button
@@ -420,11 +439,11 @@ const Visualization = () => {
   const allowLeave = useRef(false);
   const leaveAfterSave = useRef(false);
 
-  // 앱 안 이동(사이드바·링크·뒤로 가기): 확인 창. 처음 저장 후 주소 바꾸기(KEEP_MOUNTED)는 제외
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+  // 앱 안 이동(사이드바·링크·뒤로 가기): 확인 창. 처음 저장 후 주소 바꾸기(KEEP_MOUNTED)는 제외.
+  // 주소가 같아도 막음: 사이드바 "대시보드"(/visualization)를 누르면 주소는 같지만 화면이 새 대시보드로 다시 만들어짐
+  const blocker = useBlocker(({ nextLocation }) => {
     if (!hasUnsavedRef.current || allowLeave.current) return false;
-    if ((nextLocation.state as { keepMounted?: boolean } | null)?.keepMounted) return false;
-    return currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search;
+    return !(nextLocation.state as { keepMounted?: boolean } | null)?.keepMounted;
   });
   const blockerRef = useRef(blocker);
   blockerRef.current = blocker;
@@ -556,7 +575,7 @@ const Visualization = () => {
               close={() => setDialogState(null)}
               activeOption={dialogState}
               settings={chartConfigs[dialogState.id]}
-              context={getSlotContext(chartConfigs[dialogState.id])}
+              context={getSlotContext(chartConfigs[dialogState.id], dialogState.id)}
               onApply={(next) => {
                 updateItemConfigBatch(dialogState.id, next);
                 // 설정 창에서 제목을 바꾸면 패널 머리글(탭 이름)도 함께 변경

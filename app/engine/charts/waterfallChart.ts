@@ -100,6 +100,7 @@ export function buildWaterfallChart(aggregated: AggregatedRow[], config: Resolve
   });
   const yName = options?.yAxis?.name ?? '';
   const showLabels = steps.length <= MAX_LABELED;
+  const colors = { ...WATERFALL_COLORS, ...config.style?.colors?.waterfall };
 
   // 종류별로 시리즈를 나눠 범례·색을 구분 (같은 x 위치에 하나씩만 값이 있음)
   const kinds = (['increase', 'decrease', 'total'] as const).filter((k) => steps.some((s) => s.kind === k));
@@ -107,7 +108,7 @@ export function buildWaterfallChart(aggregated: AggregatedRow[], config: Resolve
   const barSeries = kinds.map((kind) => ({
     type: 'custom',
     name: KIND_LABEL[kind],
-    itemStyle: { color: WATERFALL_COLORS[kind] },
+    itemStyle: { color: colors[kind] },
     encode: { x: 0, y: [1, 2] },
     data: steps.map((s, i) => (s.kind === kind ? [i, s.low, s.high, s.delta, s.running] : null)).filter(Boolean),
     renderItem: (params: unknown, api: any) => {

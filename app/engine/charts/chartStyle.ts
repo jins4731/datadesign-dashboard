@@ -18,8 +18,62 @@ export const CHART_INK = {
   surface: '#ffffff',
 };
 
-/** 순차 팔레트(크기): 브랜드 바이올렛 한 색, 옅음 → 진함. 달력·히트맵 공용 */
-export const SEQUENTIAL_VIOLET = ['#ebe6fc', '#b7a6f1', '#8a6fe8', '#6a4ce2', '#47309f'];
+/**
+ * 순차 팔레트(크기): 한 색상의 옅음 → 진함. 달력·히트맵·지도에서 "색 계열"로 고름.
+ * 각 계열의 4번째 단계는 범주형 팔레트(DEFAULT_COLORS)의 같은 색상.
+ */
+export const SEQUENTIAL_SCHEMES = {
+  violet: { label: '보라', colors: ['#ebe6fc', '#b7a6f1', '#8a6fe8', '#6a4ce2', '#47309f'] },
+  blue: { label: '파랑', colors: ['#e4effc', '#a9cbf3', '#6ba6ea', '#257de0', '#1a5ca8'] },
+  green: { label: '초록', colors: ['#e3f5e6', '#a3dcad', '#5bbf6c', '#1f9a33', '#0b6b1c'] },
+  orange: { label: '주황', colors: ['#fdeee5', '#f9c4a3', '#f6995f', '#f47230', '#b84d17'] },
+  gray: { label: '회색', colors: ['#f4f4f5', '#d4d4d8', '#a1a1aa', '#71717a', '#3f3f46'] },
+} as const;
+/** 기본 5가지 + 사용자가 고른 색으로 만드는 계열('custom') */
+export type SequentialScheme = keyof typeof SEQUENTIAL_SCHEMES | 'custom';
+export const DEFAULT_SCHEME: SequentialScheme = 'violet';
+export const DEFAULT_CUSTOM_SCHEME_COLOR = '#0f766e';
+
+/** 두 hex 색을 t(0~1) 비율로 섞음 */
+function mixHex(a: string, b: string, t: number) {
+  const pa = a.match(/[0-9a-f]{2}/gi)!.map((h) => parseInt(h, 16));
+  const pb = b.match(/[0-9a-f]{2}/gi)!.map((h) => parseInt(h, 16));
+  return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * 색 하나 → 순차 팔레트 5단계 (옅음 → 진함). 흰색과 섞어 옅은 단계를, 검정과 섞어 가장 진한 단계를 만들고
+ * 4번째 단계가 고른 색 그대로 (기본 계열과 같은 구조)
+ */
+export function rampFrom(color: string): string[] {
+  if (!/^#[0-9a-f]{6}$/i.test(color)) return [...SEQUENTIAL_SCHEMES.violet.colors];
+  return [mixHex(color, '#ffffff', 0.88), mixHex(color, '#ffffff', 0.6), mixHex(color, '#ffffff', 0.3), color.toLowerCase(), mixHex(color, '#000000', 0.32)];
+}
+
+/** 팔레트 단계 사이를 t(0~1) 위치에서 보간한 색 (visualMap 연속형과 같은 방식) */
+export function colorAt(ramp: string[], t: number) {
+  const x = Math.min(Math.max(t, 0), 1) * (ramp.length - 1);
+  const i = Math.min(Math.floor(x), ramp.length - 2);
+  return mixHex(ramp[i], ramp[i + 1], x - i);
+}
+
+/** 이 배경 위에는 흰 글자가 읽기 좋은지 (WCAG 상대 휘도 기준: 흰 글자 대비가 회색 잉크 대비보다 클 때) */
+export function prefersWhiteText(background: string) {
+  const [r, g, b] = background.match(/[0-9a-f]{2}/gi)!.map((h) => {
+    const c = parseInt(h, 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const inkLum = 0.0466; // #3f3f46
+  return (1.05) / (lum + 0.05) > (lum + 0.05) / (inkLum + 0.05);
+}
+
+export const sequentialColors = (scheme?: SequentialScheme, customColor?: string): string[] => {
+  if (scheme === 'custom') return rampFrom(customColor ?? DEFAULT_CUSTOM_SCHEME_COLOR);
+  return [...SEQUENTIAL_SCHEMES[scheme && scheme in SEQUENTIAL_SCHEMES ? scheme : DEFAULT_SCHEME].colors];
+};
+/** 기존 이름 (보라 계열) */
+export const SEQUENTIAL_VIOLET = sequentialColors('violet');
 /** 값이 없는 칸 */
 export const EMPTY_CELL = '#f4f4f5';
 

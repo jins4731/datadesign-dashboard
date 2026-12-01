@@ -1,6 +1,6 @@
 import { Plus, X } from "lucide-react";
+import type { ResolveResult } from "~/engine/resolve";
 import { Button } from "~/common/components/ui/button";
-import { Input } from "~/common/components/ui/input";
 import { Label } from "~/common/components/ui/label";
 import {
   Select,
@@ -32,6 +32,8 @@ export interface SlotEditorContext {
   table?: TableNode;
   /** 템플릿 역할 (템플릿으로 만든 아이템만) + 현재 연결된 컬럼 */
   roles: { key: string; label: string; type: string; column: string | null }[];
+  /** 현재 데이터로 해석한 결과 (모양 창의 항목별 색 목록용) */
+  resolved?: ResolveResult;
 }
 
 const encodeRef = (ref: FieldRef) => (isRoleRef(ref) ? `role:${ref.role}` : `col:${ref.column}`);
@@ -184,14 +186,6 @@ const SlotEditor = ({
                           ))}
                         </SelectContent>
                       </Select>
-                      <Input
-                        type="color"
-                        aria-label="색상"
-                        value={value?.color ?? DEFAULT_COLORS[index % DEFAULT_COLORS.length]}
-                        disabled={!value}
-                        onChange={(e) => updateRow(index, { color: e.target.value })}
-                        className="h-8 w-10 shrink-0 cursor-pointer border-none bg-transparent p-0"
-                      />
                     </>
                   )}
 

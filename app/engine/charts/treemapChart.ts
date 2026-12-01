@@ -24,13 +24,21 @@ export interface TreeNode {
  * - 있으면 상위 분류마다 범주색, 하위 분류는 부모 색을 이어받음. 상위가 8개를 넘으면 합계 상위 7개 + "기타"(회색)
  * 음수·0 은 면적으로 표현할 수 없어 제외합니다.
  */
-export function toTreeNodes(rows: AggregatedRow[], groupKey: string, subKey: string | null, valueKey: string): TreeNode[] {
+export function toTreeNodes(
+  rows: AggregatedRow[],
+  groupKey: string,
+  subKey: string | null,
+  valueKey: string,
+  /** 사용자가 고른 색: 하위 분류가 없으면 single, 있으면 상위 분류 이름별 byCategory */
+  colors: { single?: string; byCategory?: Record<string, string> } = {},
+): TreeNode[] {
   const positive = rows
     .map((r) => ({ group: String(r[groupKey] ?? ''), sub: subKey ? String(r[subKey] ?? '') : '', value: Number(r[valueKey]) }))
     .filter((r) => Number.isFinite(r.value) && r.value > 0);
 
   if (!subKey) {
-    return positive.map((r) => ({ name: r.group, value: r.value, itemStyle: { color: DEFAULT_COLORS[0] } }));
+    const color = colors.single ?? DEFAULT_COLORS[0];
+    return positive.map((r) => ({ name: r.group, value: r.value, itemStyle: { color } }));
   }
 
   const totals = new Map<string, number>();
@@ -56,7 +64,7 @@ export function toTreeNodes(rows: AggregatedRow[], groupKey: string, subKey: str
   }
 
   return [...groups.entries()].map(([name, children]) => {
-    const color = colorOf.get(name) ?? OTHER_COLOR;
+    const color = colors.byCategory?.[name] ?? colorOf.get(name) ?? OTHER_COLOR;
     // 하위 칸은 부모 색 + 흰 테두리로 나눔
     const nodes = [...children.entries()].map(([sub, value]) => ({
       name: sub,
@@ -99,6 +107,7 @@ export function buildTreemapChart(aggregated: AggregatedRow[], config: ResolvedC
     groupDim.label ?? groupDim.field,
     subDim ? subDim.label ?? subDim.field : null,
     valueKey,
+    config.style?.colors ?? {},
   );
   const total = nodes.reduce((a, n) => a + n.value, 0);
   const nested = Boolean(subDim);

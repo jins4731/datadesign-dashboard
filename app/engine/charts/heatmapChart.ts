@@ -1,5 +1,5 @@
 import { DEFAULT_TEXT_STYLE } from "../default/echart-options.defaults";
-import { CHART_FONT, CHART_INK, chartTooltip, EMPTY_CELL, escapeHtml, SEQUENTIAL_VIOLET } from "./chartStyle";
+import { CHART_FONT, CHART_INK, chartTooltip, colorAt, EMPTY_CELL, escapeHtml, prefersWhiteText, sequentialColors } from "./chartStyle";
 import type { AggregatedRow, DimensionField } from "../types/aggregation.types";
 import type { EChartsOptions, ResolvedChartConfig } from "../types/chart-config.types";
 import type { Series } from "../types/echart-options.types";
@@ -59,6 +59,7 @@ export function buildHeatmapChart(aggregated: AggregatedRow[], config: ResolvedC
   const min = Math.min(0, ...values);
   const max = Math.max(...values, 1);
   const showLabels = x.keys.length * y.keys.length <= MAX_LABELED_CELLS;
+  const ramp = sequentialColors(config.style?.colors?.scheme, config.style?.colors?.schemeColor);
 
   const categoryAxis = (labels: string[]) => ({
     type: 'category',
@@ -80,8 +81,8 @@ export function buildHeatmapChart(aggregated: AggregatedRow[], config: ResolvedC
       name: valueKey,
       data: cells.map(([i, j, v]) => ({
         value: [i, j, v],
-        // 진한 칸(팔레트 위쪽 절반)은 흰 글자, 옅은 칸은 회색 잉크
-        label: { color: (v - min) / (max - min || 1) > 0.55 ? '#ffffff' : CHART_INK.label },
+        // 칸의 실제 색 밝기로 글자색 결정 (밝은 색 계열을 골라도 읽히도록)
+        label: { color: prefersWhiteText(colorAt(ramp, (v - min) / (max - min || 1))) ? '#ffffff' : CHART_INK.label },
       })),
       label: { show: showLabels, fontSize: 11, formatter: (p: { value: [number, number, number] }) => formatCompact(p.value[2]) },
       itemStyle: { borderColor: CHART_INK.surface, borderWidth: 2, borderRadius: 3 },
@@ -112,7 +113,7 @@ export function buildHeatmapChart(aggregated: AggregatedRow[], config: ResolvedC
       text: [formatCompact(max), formatCompact(min)],
       textGap: 6,
       textStyle: { color: CHART_INK.axisLabel, fontSize: 11 },
-      inRange: { color: SEQUENTIAL_VIOLET },
+      inRange: { color: ramp },
     },
     series,
     tooltip: chartTooltip({

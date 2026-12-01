@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { DialogClose, DialogFooter, DialogHeader, DialogTitle } from "~/common/components/ui/dialog";
 import { Button } from "~/common/components/ui/button";
-import type { ChartDisplay, ChartSettings, ChartType, EChartsOptions } from "~/engine/types/chart-config.types";
+import type { ChartDisplay, ChartSettings, ChartType, EChartsOptions, ItemStyle } from "~/engine/types/chart-config.types";
 import type { ItemBind } from "~/engine/types/binding.types";
 import type { ActiveOption } from "~/features/datavisualization/pages/visualization";
 import { CHART_OPTION_SUPPORT } from "~/engine/default/echart-options.defaults";
 import XAxisDialog from "./xAxisDialog";
 import YAxisDialog from "./yAxisDialog";
 import DataDialog from "./dataDialog";
+import StyleDialog from "./styleDialog";
 import type { SlotEditorContext } from "./slotEditor";
 
 /** 다이얼로그에서 편집하는 값 (적용 시 아이템 설정에 병합) */
@@ -17,6 +18,7 @@ export type optionConfig = {
   params?: Record<string, number | null>;
   options?: EChartsOptions;
   display?: ChartDisplay;
+  style?: ItemStyle;
 };
 
 export interface OptionDialogProps {
@@ -29,7 +31,14 @@ const DIALOGS: Record<string, React.FC<OptionDialogProps>> = {
   xAxis: XAxisDialog,
   yAxis: YAxisDialog,
   series: DataDialog,
+  style: StyleDialog,
 };
+
+/** 창 제목·설명: 항목 설정(데이터) / 모양 */
+const HEADINGS: Record<string, { title: string; description: string }> = {
+  style: { title: "모양", description: "색상을 고르세요" },
+};
+const DEFAULT_HEADING = { title: "항목 설정", description: "제목과 사용할 데이터를 고르세요" };
 
 const ItemOptionDialog = ({
   activeOption,
@@ -41,7 +50,7 @@ const ItemOptionDialog = ({
   activeOption: ActiveOption;
   settings: ChartSettings;
   context: SlotEditorContext;
-  onApply: (next: Pick<ChartSettings, "bind" | "options" | "params" | "display">) => void;
+  onApply: (next: Pick<ChartSettings, "bind" | "options" | "params" | "display" | "style">) => void;
   close: () => void;
 }) => {
   const [config, setConfig] = useState<optionConfig>(() => ({
@@ -50,6 +59,7 @@ const ItemOptionDialog = ({
     params: settings.params,
     options: settings.options,
     display: settings.display,
+    style: settings.style,
   }));
 
   const { componentType } = activeOption;
@@ -61,8 +71,8 @@ const ItemOptionDialog = ({
   return (
     <>
       <DialogHeader className="space-y-1">
-        <DialogTitle className="text-lg font-semibold">항목 설정</DialogTitle>
-        <p className="text-sm text-muted-foreground">제목과 사용할 데이터를 고르세요</p>
+        <DialogTitle className="text-lg font-semibold">{(HEADINGS[componentType] ?? DEFAULT_HEADING).title}</DialogTitle>
+        <p className="text-sm text-muted-foreground">{(HEADINGS[componentType] ?? DEFAULT_HEADING).description}</p>
       </DialogHeader>
 
       <div className="mt-4 max-h-[60vh] overflow-y-auto rounded-lg border bg-muted/30 p-4">
@@ -75,7 +85,7 @@ const ItemOptionDialog = ({
         </DialogClose>
         <Button
           onClick={() => {
-            onApply({ bind: config.bind, params: config.params, options: config.options, display: config.display });
+            onApply({ bind: config.bind, params: config.params, options: config.options, display: config.display, style: config.style });
             close();
           }}
         >
