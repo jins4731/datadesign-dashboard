@@ -1,9 +1,9 @@
-import React, { useContext, useMemo, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useHeaderSlot } from "~/features/app-shell/useHeaderSlot";
 import { measureLayout } from "../items/utils/layoutJson";
 import { requireUser } from "~/server/auth.server";
-import { saveDashboard, getDashboard } from "~/server/dashboard.server";
+import { saveDashboard, getDashboard, updateDashboard, renameDashboard } from "~/server/dashboard.server";
 import type { Route } from "./+types/visualization";
 import { Action, Actions, BorderNode, Layout, TabSetNode, type ITabSetRenderValues } from 'flexlayout-react';
 import "flexlayout-react/style/light.css";
@@ -13,11 +13,17 @@ import ItemGroup from '../items/components/common/itemGroup';
 import type { SlotEditorContext } from "../items/components/common/slotEditor";
 import { loadSavedDashboard, type SavedChartsJson } from "../items/utils/savedDashboard";
 import { resolveItem, type ResolveResult } from "~/engine/resolve";
-import { Download, Save, Settings2 } from 'lucide-react';
+import { ChevronDown, Download, Save, Settings2 } from 'lucide-react';
 import { Button } from "~/common/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "~/common/components/ui/dialog";
 import { Input } from "~/common/components/ui/input";
-import { useFetcher, useLoaderData, useLocation, useOutletContext } from "react-router";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "~/common/components/ui/dropdown-menu";
+import { useFetcher, useLoaderData, useLocation, useNavigate, useOutletContext } from "react-router";
 import type { TableData, TableNode } from "~/root";
 import { useLayoutItems } from "../items/hook/useLayoutItems";
 import { isEChartType, type ChartSettings } from "~/engine/types/chart-config.types";
@@ -32,6 +38,18 @@ import { ChartRegistryContext } from "~/features/datavisualization/context/Chart
  * 화면이 그보다 작을 때만 스크롤합니다 (useLayoutItems 의 tabSetMinHeight 150 + 머리글보다 여유 있게)
  */
 const PANEL_MIN_SIZE = 240;
+
+/** 레이아웃 동작 중 화면 상태만 바뀌는 것 (저장할 내용 변경 아님) */
+const VIEW_ONLY_ACTIONS = new Set<string>([Actions.SELECT_TAB, Actions.SET_ACTIVE_TABSET, Actions.MAXIMIZE_TOGGLE]);
+
+/** "오후 3:12" (오늘) 또는 "6월 28일 오후 3:12" */
+function formatSavedAt(iso: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const time = d.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
+  const sameDay = d.toDateString() === new Date().toDateString();
+  return sameDay ? time : `${d.toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })} ${time}`;
+}
 
 export type ActiveOption = {
   id: string;
@@ -53,16 +71,46 @@ export async function loader({ request }: Route.LoaderArgs) {
   return { dashboard };
 }
 
-export async function action({ request }: Route.ActionArgs) {
+/** 저장 요청 종류: 새로 만들기(처음 저장·복사본) / 덮어쓰기 / 이름만 바꾸기 */
+export type SaveIntent = 'create' | 'update' | 'rename';
+
+export type SaveResult =
+  | { ok: true; intent: SaveIntent; id: string; name: string; savedAt: string }
+  | { ok: false; intent: SaveIntent; error: string };
+
+const MAX_NAME_LENGTH = 100;
+
+export async function action({ request }: Route.ActionArgs): Promise<SaveResult> {
   const { user } = await requireUser(request);
   const formData = await request.formData();
 
-  const name = formData.get('name') as string;
-  const layoutJson = JSON.parse(formData.get('layoutJson') as string);
-  const chartsJson = JSON.parse(formData.get('chartsJson') as string);
+  const intentRaw = String(formData.get('intent') ?? 'create');
+  const intent: SaveIntent = intentRaw === 'update' || intentRaw === 'rename' ? intentRaw : 'create';
+  const name = String(formData.get('name') ?? '').trim().slice(0, MAX_NAME_LENGTH);
+  const id = String(formData.get('dashboardId') ?? '');
+  if (!name) return { ok: false, intent, error: '이름을 입력해 주세요.' };
+  if (intent !== 'create' && !id) return { ok: false, intent, error: '저장된 대시보드가 아닙니다.' };
 
-  const id = await saveDashboard({ userId: user.id, name, layoutJson, chartsJson });
-  return { success: true, id };
+  try {
+    if (intent === 'rename') {
+      const row = await renameDashboard({ id, userId: user.id, name });
+      if (!row) return { ok: false, intent, error: '대시보드를 찾을 수 없습니다. 삭제되었거나 권한이 없습니다.' };
+      return { ok: true, intent, id: row.id, name, savedAt: row.updatedAt.toISOString() };
+    }
+
+    const layoutJson = JSON.parse(String(formData.get('layoutJson')));
+    const chartsJson = JSON.parse(String(formData.get('chartsJson')));
+    if (intent === 'update') {
+      const row = await updateDashboard({ id, userId: user.id, name, layoutJson, chartsJson });
+      if (!row) return { ok: false, intent, error: '대시보드를 찾을 수 없습니다. 삭제되었거나 권한이 없습니다.' };
+      return { ok: true, intent, id: row.id, name, savedAt: row.updatedAt.toISOString() };
+    }
+    const row = await saveDashboard({ userId: user.id, name, layoutJson, chartsJson });
+    return { ok: true, intent, id: row.id, name, savedAt: row.updatedAt.toISOString() };
+  } catch (error) {
+    console.error('[dashboard] 저장 실패', error);
+    return { ok: false, intent, error: '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.' };
+  }
 }
 
 const Visualization = () => {
@@ -105,10 +153,33 @@ const Visualization = () => {
     const { rows, cols } = measureLayout(model.toJson().layout);
     return { height: rows * PANEL_MIN_SIZE, width: cols * PANEL_MIN_SIZE };
   }, [model, layoutVersion]);
-  const [showSaveDialog, setShowSaveDialog] = useState(false);
-  const [saveName, setSaveName] = useState(dashboard?.name ?? template?.name ?? '새 대시보드');
-
+  // 저장: 저장된 대시보드면 "저장" 이 바로 덮어쓰고, 처음이면 이름을 묻고 새로 만듦
+  const navigate = useNavigate();
   const saveFetcher = useFetcher<typeof action>();
+  const [savedId, setSavedId] = useState<string | null>(dashboard?.id ?? null);
+  const [saveName, setSaveName] = useState(dashboard?.name ?? template?.name ?? '새 대시보드');
+  const [savedAt, setSavedAt] = useState<string | null>(dashboard ? String(dashboard.updatedAt) : null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveDialog, setSaveDialog] = useState<null | 'create' | 'rename' | 'copy'>(null);
+  const [dialogName, setDialogName] = useState('');
+
+  // 저장되지 않은 변경: 바뀔 때마다 번호를 올리고, 저장 요청을 보낸 시점의 번호와 비교
+  // (저장 중에 또 바꾸면 저장이 끝나도 "저장되지 않은 변경" 이 남음)
+  const [changeVersion, setChangeVersion] = useState(0);
+  const [savedVersion, setSavedVersion] = useState(0);
+  const submittedVersion = useRef(0);
+  const markChanged = () => setChangeVersion((v) => v + 1);
+  // 아이템 설정·매핑이 실제로 다른 객체로 바뀌었을 때만 변경으로 셈
+  // ("첫 실행 건너뛰기" 방식은 개발 모드 StrictMode 의 effect 재실행을 변경으로 오인함)
+  const lastContent = useRef({ chartConfigs, mapping });
+  useEffect(() => {
+    const last = lastContent.current;
+    if (last.chartConfigs === chartConfigs && last.mapping === mapping) return;
+    lastContent.current = { chartConfigs, mapping };
+    markChanged();
+  }, [chartConfigs, mapping]);
+  const dirty = changeVersion !== savedVersion;
+  const saving = saveFetcher.state !== 'idle';
 
   const selectedTableId = tables.find((t) => t.isSelected)?.id;
   const selectedTable = dataTables.find((dt) => dt.table.id === selectedTableId)?.table;
@@ -233,10 +304,18 @@ const Visualization = () => {
     }
   };
 
-  const handleSave = () => {
+  const submitSave = (intent: SaveIntent, name: string) => {
+    setSaveError(null);
+    if (intent === 'rename') {
+      saveFetcher.submit({ intent, name, dashboardId: savedId ?? '' }, { method: 'post' });
+      return;
+    }
+    submittedVersion.current = changeVersion;
     saveFetcher.submit(
       {
-        name: saveName,
+        intent,
+        name,
+        dashboardId: intent === 'update' ? savedId ?? '' : '',
         layoutJson: JSON.stringify(model.toJson()),
         chartsJson: JSON.stringify({
           version: 2,
@@ -248,18 +327,116 @@ const Visualization = () => {
       },
       { method: 'post' }
     );
-    setShowSaveDialog(false);
   };
+
+  /** 상단 "저장" 버튼·Ctrl+S: 저장된 대시보드면 바로 덮어쓰기, 처음이면 이름 입력 창 */
+  const handleSaveClick = () => {
+    if (saving) return;
+    if (savedId) submitSave('update', saveName);
+    else openSaveDialog('create');
+  };
+
+  const openSaveDialog = (mode: 'create' | 'rename' | 'copy') => {
+    setDialogName(mode === 'copy' ? `${saveName} 복사본` : saveName);
+    setSaveDialog(mode);
+  };
+
+  const confirmSaveDialog = () => {
+    const name = dialogName.trim();
+    if (!name || !saveDialog) return;
+    submitSave(saveDialog === 'rename' ? 'rename' : 'create', name);
+    setSaveDialog(null);
+  };
+
+  // 저장 결과 반영: 새로 만들었으면 주소를 그 대시보드로 바꿔 이후 저장이 덮어쓰기가 되도록
+  const handledResult = useRef<SaveResult | undefined>(undefined);
+  useEffect(() => {
+    const result = saveFetcher.data;
+    if (saveFetcher.state !== 'idle' || !result || handledResult.current === result) return;
+    handledResult.current = result;
+    if (!result.ok) {
+      setSaveError(result.error);
+      return;
+    }
+    setSaveName(result.name);
+    setSavedAt(result.savedAt);
+    if (result.intent !== 'rename') setSavedVersion(submittedVersion.current);
+    if (result.id !== savedId) {
+      setSavedId(result.id);
+      navigate(`/visualization?dashboardId=${result.id}`, { replace: true, preventScrollReset: true, state: KEEP_MOUNTED });
+    }
+  }, [saveFetcher.state, saveFetcher.data]);
+
+  // Ctrl+S / ⌘+S 로 저장 (브라우저의 "페이지 저장" 대신)
+  const saveShortcut = useRef(handleSaveClick);
+  saveShortcut.current = handleSaveClick;
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        saveShortcut.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const saveStatus = saving
+    ? { text: '저장 중…', tone: 'muted' as const }
+    : saveError
+      ? { text: '저장 실패', tone: 'error' as const }
+      : dirty && (savedId || Object.keys(chartConfigs).length > 0)
+        ? { text: '저장되지 않은 변경', tone: 'muted' as const }
+        : savedId && savedAt
+          ? { text: `저장됨 · ${formatSavedAt(savedAt)}`, tone: 'muted' as const }
+          : null;
 
   // 도구(데이터 선택·항목 추가·저장)는 별도 줄 대신 앱 상단 바 안에 표시
   const toolbar = (
     <div className="flex min-w-0 flex-1 items-center gap-2">
       <span aria-hidden className="h-5 w-px shrink-0 bg-border" />
       <ItemGroup tables={tables} selectTable={selectTable} addItem={(type) => addItem(type, selectedTable)} />
-      <Button size="sm" className="ml-auto h-8 shrink-0 gap-1.5" onClick={() => setShowSaveDialog(true)}>
-        <Save className="h-4 w-4" />
-        저장
-      </Button>
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        {saveStatus && (
+          <span
+            role="status"
+            title={saveError ?? undefined}
+            className={`hidden whitespace-nowrap text-xs lg:inline ${saveStatus.tone === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}
+          >
+            {saveStatus.text}
+          </span>
+        )}
+        <div className="flex items-center">
+          <Button
+            size="sm"
+            className={`h-8 gap-1.5 ${savedId ? 'rounded-r-none' : ''}`}
+            onClick={handleSaveClick}
+            disabled={saving}
+            title={savedId ? `"${saveName}"에 덮어쓰기 (Ctrl+S)` : '대시보드 저장 (Ctrl+S)'}
+          >
+            <Save className="h-4 w-4" />
+            저장
+          </Button>
+          {savedId && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="sm"
+                  className="h-8 rounded-l-none border-l border-primary-foreground/25 px-1.5"
+                  disabled={saving}
+                  aria-label="저장 옵션"
+                >
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => openSaveDialog('rename')}>이름 바꾸기…</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => openSaveDialog('copy')}>복사본으로 저장…</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
+      </div>
     </div>
   );
 
@@ -275,7 +452,11 @@ const Visualization = () => {
             factory={factory}
             onRenderTabSet={onRenderTabSet}
             onAction={onAction}
-            onModelChange={() => setLayoutVersion((v) => v + 1)}
+            onModelChange={(_model, layoutAction) => {
+              setLayoutVersion((v) => v + 1);
+              // 탭 선택·최대화처럼 내용이 바뀌지 않는 동작은 "저장되지 않은 변경" 으로 치지 않음
+              if (!VIEW_ONLY_ACTIONS.has(layoutAction.type)) markChanged();
+            }}
           />
           {Object.keys(chartConfigs).length === 0 && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 text-center">
@@ -315,20 +496,29 @@ const Visualization = () => {
       </Dialog>
 
       {/* 저장 다이얼로그 */}
-      <Dialog open={showSaveDialog} onOpenChange={setShowSaveDialog}>
+      <Dialog open={saveDialog !== null} onOpenChange={(open) => { if (!open) setSaveDialog(null); }}>
         <DialogContent className="sm:max-w-[360px] rounded-xl shadow-lg">
           <DialogHeader>
-            <DialogTitle>대시보드 저장</DialogTitle>
+            <DialogTitle>
+              {saveDialog === 'rename' ? '이름 바꾸기' : saveDialog === 'copy' ? '복사본으로 저장' : '대시보드 저장'}
+            </DialogTitle>
           </DialogHeader>
+          {saveDialog === 'copy' && (
+            <p className="text-sm text-muted-foreground">지금 화면을 새 대시보드로 저장합니다. 원래 대시보드는 그대로 남습니다.</p>
+          )}
           <Input
-            value={saveName}
-            onChange={(e) => setSaveName(e.target.value)}
+            value={dialogName}
+            onChange={(e) => setDialogName(e.target.value)}
             placeholder="대시보드 이름"
-            onKeyDown={(e) => { if (e.key === 'Enter') handleSave(); }}
+            maxLength={100}
+            autoFocus
+            onKeyDown={(e) => { if (e.key === 'Enter') confirmSaveDialog(); }}
           />
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setShowSaveDialog(false)}>취소</Button>
-            <Button onClick={handleSave} disabled={!saveName.trim()}>저장</Button>
+            <Button variant="ghost" onClick={() => setSaveDialog(null)}>취소</Button>
+            <Button onClick={confirmSaveDialog} disabled={!dialogName.trim()}>
+              {saveDialog === 'rename' ? '바꾸기' : '저장'}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -336,4 +526,23 @@ const Visualization = () => {
   );
 };
 
-export default Visualization;
+/** 저장 후 주소만 ?dashboardId= 로 바꿀 때(화면 유지) 넘기는 navigation state */
+const KEEP_MOUNTED = { keepMounted: true } as const;
+
+/**
+ * 같은 /visualization 라우트 안에서 다른 대시보드·템플릿·새 대시보드로 이동하면 화면 상태(레이아웃, 저장 대상 id)를
+ * 처음부터 다시 만들도록 key 를 바꿈. 그대로 두면 이전 대시보드의 저장 대상이 남아 엉뚱한 대시보드를 덮어쓸 수 있음.
+ * 처음 저장한 직후 주소를 바꾸는 경우(KEEP_MOUNTED)만 화면을 유지합니다.
+ */
+const VisualizationPage = () => {
+  const location = useLocation();
+  const keyRef = useRef<string | null>(null);
+  const state = location.state as ({ template?: unknown; keepMounted?: boolean } | null);
+  if (keyRef.current === null || !state?.keepMounted) {
+    const dashboardId = new URLSearchParams(location.search).get('dashboardId');
+    keyRef.current = dashboardId ? `dashboard:${dashboardId}` : `${state?.template ? 'template' : 'new'}:${location.key}`;
+  }
+  return <Visualization key={keyRef.current} />;
+};
+
+export default VisualizationPage;

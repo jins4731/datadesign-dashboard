@@ -13,8 +13,39 @@ export async function saveDashboard({
   const [row] = await db
     .insert(dashboards)
     .values({ id: crypto.randomUUID(), userId, name, layoutJson, chartsJson })
-    .returning({ id: dashboards.id });
-  return row.id;
+    .returning({ id: dashboards.id, updatedAt: dashboards.updatedAt });
+  return row;
+}
+
+/**
+ * 저장된 대시보드 덮어쓰기. 본인 대시보드만 수정되며(userId 조건), 없거나 다른 사람 것이면 null.
+ * updatedAt 을 갱신하므로 홈의 목록(수정 시각 순)에서 맨 위로 올라갑니다.
+ */
+export async function updateDashboard({
+  id, userId, name, layoutJson, chartsJson,
+}: {
+  id: string;
+  userId: string;
+  name: string;
+  layoutJson: object;
+  chartsJson: object;
+}) {
+  const [row] = await db
+    .update(dashboards)
+    .set({ name, layoutJson, chartsJson, updatedAt: new Date() })
+    .where(and(eq(dashboards.id, id), eq(dashboards.userId, userId)))
+    .returning({ id: dashboards.id, updatedAt: dashboards.updatedAt });
+  return row ?? null;
+}
+
+/** 이름만 바꾸기 (내용은 그대로). 없거나 다른 사람 것이면 null */
+export async function renameDashboard({ id, userId, name }: { id: string; userId: string; name: string }) {
+  const [row] = await db
+    .update(dashboards)
+    .set({ name, updatedAt: new Date() })
+    .where(and(eq(dashboards.id, id), eq(dashboards.userId, userId)))
+    .returning({ id: dashboards.id, updatedAt: dashboards.updatedAt });
+  return row ?? null;
 }
 
 export async function listDashboards(userId: string) {
