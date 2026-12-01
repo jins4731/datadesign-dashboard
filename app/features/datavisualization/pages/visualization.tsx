@@ -13,7 +13,7 @@ import ItemGroup from '../items/components/common/itemGroup';
 import type { SlotEditorContext } from "../items/components/common/slotEditor";
 import { loadSavedDashboard, type SavedChartsJson } from "../items/utils/savedDashboard";
 import { resolveItem, type ResolveResult } from "~/engine/resolve";
-import { ChevronDown, Download, Save, Settings2 } from 'lucide-react';
+import { ChevronDown, Download, Save, Settings2, Trash2 } from 'lucide-react';
 import { Button } from "~/common/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "~/common/components/ui/dialog";
 import { Input } from "~/common/components/ui/input";
@@ -21,8 +21,11 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/common/components/ui/dropdown-menu";
+import { DeleteDashboardDialog } from "~/common/components/delete-dashboard-dialog";
+import type { HomeActionResult } from "~/features/home/pages/home";
 import { useFetcher, useLoaderData, useLocation, useNavigate, useOutletContext } from "react-router";
 import type { TableData, TableNode } from "~/root";
 import { useLayoutItems } from "../items/hook/useLayoutItems";
@@ -381,6 +384,26 @@ const Visualization = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // 삭제: 홈의 삭제 action(/app)을 그대로 사용하고, 성공하면 홈으로
+  const deleteFetcher = useFetcher<HomeActionResult>();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const deletePending = deleteFetcher.state !== 'idle';
+  useEffect(() => {
+    const result = deleteFetcher.data;
+    if (deleteFetcher.state !== 'idle' || !result) return;
+    if (result.ok) {
+      setConfirmDelete(false);
+      navigate('/app');
+    } else {
+      setConfirmDelete(false);
+      setSaveError(result.error);
+    }
+  }, [deleteFetcher.state, deleteFetcher.data]);
+  const submitDelete = () => {
+    if (!savedId) return;
+    deleteFetcher.submit({ intent: 'delete', dashboardId: savedId }, { method: 'post', action: '/app' });
+  };
+
   const saveStatus = saving
     ? { text: '저장 중…', tone: 'muted' as const }
     : saveError
@@ -432,6 +455,11 @@ const Visualization = () => {
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => openSaveDialog('rename')}>이름 바꾸기…</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => openSaveDialog('copy')}>복사본으로 저장…</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
+                  <Trash2 className="h-4 w-4" />
+                  삭제…
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -494,6 +522,14 @@ const Visualization = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      <DeleteDashboardDialog
+        name={saveName}
+        open={confirmDelete}
+        onOpenChange={(open) => { if (!deletePending) setConfirmDelete(open); }}
+        onConfirm={submitDelete}
+        pending={deletePending}
+      />
 
       {/* 저장 다이얼로그 */}
       <Dialog open={saveDialog !== null} onOpenChange={(open) => { if (!open) setSaveDialog(null); }}>

@@ -1,5 +1,8 @@
-import { Link, useNavigate, useOutletContext } from "react-router";
-import { ArrowRight, Clock, LayoutDashboard, LayoutTemplate, Sparkles, Upload } from "lucide-react";
+import { useState } from "react";
+import { Link, useFetcher, useNavigate, useOutletContext } from "react-router";
+import { ArrowRight, Clock, LayoutDashboard, LayoutTemplate, Sparkles, Trash2, Upload } from "lucide-react";
+import { DeleteDashboardDialog } from "~/common/components/delete-dashboard-dialog";
+import type { HomeActionResult } from "../pages/home";
 import type { RootOutletContext } from "~/root";
 import { getTemplate } from "~/features/templates/data/templates";
 import { buildSampleDataset } from "~/features/templates/utils/sampleData";
@@ -27,6 +30,18 @@ const SAMPLE_TEMPLATE_ID = "business-overview";
 export function Welcome({ savedDashboards }: { savedDashboards: SavedDashboard[] }) {
   const navigate = useNavigate();
   const { addNode, dataTables } = useOutletContext<RootOutletContext>();
+
+  // 삭제: 확인 창 → 홈 action. 요청 중인 카드는 바로 숨기고, 실패하면 다시 보이며 오류를 표시
+  const deleteFetcher = useFetcher<HomeActionResult>();
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
+  const pendingDeleteId = deleteFetcher.state !== "idle" ? String(deleteFetcher.formData?.get("dashboardId") ?? "") : null;
+  const visibleDashboards = savedDashboards.filter((d) => d.id !== pendingDeleteId);
+  const deleteError = deleteFetcher.state === "idle" && deleteFetcher.data && !deleteFetcher.data.ok ? deleteFetcher.data.error : null;
+  const confirmDelete = () => {
+    if (!deleting) return;
+    deleteFetcher.submit({ intent: "delete", dashboardId: deleting.id }, { method: "post", action: "/app" });
+    setDeleting(null);
+  };
 
   // 템플릿 샘플 데이터를 데이터 테이블로 추가하고, 그 템플릿으로 바로 대시보드를 엶
   const openSampleDashboard = () => {
@@ -104,17 +119,20 @@ export function Welcome({ savedDashboards }: { savedDashboards: SavedDashboard[]
 
         <section className="space-y-3">
           <h2 className="text-sm font-semibold text-muted-foreground">내 대시보드</h2>
-          {savedDashboards.length === 0 ? (
+          {deleteError && (
+            <p role="alert" className="mb-3 text-sm text-destructive">{deleteError}</p>
+          )}
+          {visibleDashboards.length === 0 ? (
             <div className="rounded-2xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground">
               아직 저장한 대시보드가 없습니다. 대시보드 화면의 <strong className="font-medium text-foreground">저장</strong> 버튼으로 저장하면 여기에 표시됩니다.
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
-              {savedDashboards.map((d) => (
+              {visibleDashboards.map((d) => (
+                <div key={d.id} className="group relative">
                 <Link
-                  key={d.id}
                   to={`/visualization?dashboardId=${d.id}`}
-                  className="group flex items-center gap-3 rounded-xl border bg-background px-4 py-3.5 shadow-sm transition-all hover:border-primary/30 hover:shadow-md"
+                  className="flex items-center gap-3 rounded-xl border bg-background px-4 py-3.5 pr-12 shadow-sm transition-all hover:border-primary/30 hover:shadow-md"
                 >
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     <LayoutDashboard className="h-4 w-4" />
@@ -127,11 +145,29 @@ export function Welcome({ savedDashboards }: { savedDashboards: SavedDashboard[]
                     </span>
                   </span>
                 </Link>
+                {/* 링크 안에 버튼을 넣지 않도록 카드 위에 겹쳐 둠 */}
+                <button
+                  type="button"
+                  onClick={() => setDeleting({ id: d.id, name: d.name })}
+                  aria-label={`${d.name} 삭제`}
+                  title="삭제"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-2 text-muted-foreground opacity-60 transition hover:bg-destructive/10 hover:text-destructive hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+                </div>
               ))}
             </div>
           )}
         </section>
       </div>
+
+      <DeleteDashboardDialog
+        name={deleting?.name ?? ""}
+        open={deleting !== null}
+        onOpenChange={(open) => { if (!open) setDeleting(null); }}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }
