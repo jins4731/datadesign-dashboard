@@ -15,6 +15,8 @@ export interface SlotSpec {
   kind: SlotKind;
   multiple: boolean;
   required: boolean;
+  /** dimension 슬롯 중 값마다 시리즈를 나누는 "구분" 칸 */
+  series?: boolean;
 }
 
 /** 엑셀 컬럼이 아닌, 사용자가 직접 입력하는 값 (예: 목표값) */
@@ -34,6 +36,8 @@ export interface ItemSpec {
 const axisSlots: SlotSpec[] = [
   { key: 'x', label: 'X축', kind: 'dimension', multiple: false, required: true },
   { key: 'values', label: '값', kind: 'measure', multiple: true, required: true },
+  // 예: X축=월, 값=매출, 구분=카테고리 → 카테고리별 막대·선. 구분을 쓰면 값은 첫 번째 하나만 사용
+  { key: 'series', label: '구분 (선택)', kind: 'dimension', multiple: false, required: false, series: true },
 ];
 
 /**
