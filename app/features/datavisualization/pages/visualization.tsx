@@ -15,7 +15,7 @@ import { loadSavedDashboard, type SavedChartsJson } from "../items/utils/savedDa
 import { resolveItem, type ResolveResult } from "~/engine/resolve";
 import { ChevronDown, Download, Save, Settings2, Trash2 } from 'lucide-react';
 import { Button } from "~/common/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "~/common/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "~/common/components/ui/dialog";
 import { Input } from "~/common/components/ui/input";
 import {
   DropdownMenu,
@@ -26,7 +26,7 @@ import {
 } from "~/common/components/ui/dropdown-menu";
 import { DeleteDashboardDialog } from "~/common/components/delete-dashboard-dialog";
 import type { HomeActionResult } from "~/features/home/pages/home";
-import { useFetcher, useLoaderData, useLocation, useNavigate, useOutletContext } from "react-router";
+import { useBlocker, useFetcher, useLoaderData, useLocation, useNavigate, useOutletContext } from "react-router";
 import type { TableData, TableNode } from "~/root";
 import { useLayoutItems } from "../items/hook/useLayoutItems";
 import { isEChartType, type ChartSettings } from "~/engine/types/chart-config.types";
@@ -359,11 +359,19 @@ const Visualization = () => {
     handledResult.current = result;
     if (!result.ok) {
       setSaveError(result.error);
+      leaveAfterSave.current = false;
       return;
     }
     setSaveName(result.name);
     setSavedAt(result.savedAt);
     if (result.intent !== 'rename') setSavedVersion(submittedVersion.current);
+    // "저장하고 나가기": 저장이 끝난 뒤 막아 두었던 이동을 이어서 진행
+    if (leaveAfterSave.current && blockerRef.current?.state === 'blocked') {
+      leaveAfterSave.current = false;
+      allowLeave.current = true;
+      blockerRef.current.proceed();
+      return;
+    }
     if (result.id !== savedId) {
       setSavedId(result.id);
       navigate(`/visualization?dashboardId=${result.id}`, { replace: true, preventScrollReset: true, state: KEEP_MOUNTED });
@@ -393,6 +401,7 @@ const Visualization = () => {
     if (deleteFetcher.state !== 'idle' || !result) return;
     if (result.ok) {
       setConfirmDelete(false);
+      allowLeave.current = true;   // 지운 대시보드이므로 "저장되지 않은 변경" 경고 없이 이동
       navigate('/app');
     } else {
       setConfirmDelete(false);
@@ -404,11 +413,49 @@ const Visualization = () => {
     deleteFetcher.submit({ intent: 'delete', dashboardId: savedId }, { method: 'post', action: '/app' });
   };
 
+  // 나갈 때 경고: 저장 후 바뀐 내용이 있거나, 한 번도 저장하지 않았는데 항목이 있으면
+  const hasUnsaved = dirty || (!savedId && Object.keys(chartConfigs).length > 0);
+  const hasUnsavedRef = useRef(hasUnsaved);
+  hasUnsavedRef.current = hasUnsaved;
+  const allowLeave = useRef(false);
+  const leaveAfterSave = useRef(false);
+
+  // 앱 안 이동(사이드바·링크·뒤로 가기): 확인 창. 처음 저장 후 주소 바꾸기(KEEP_MOUNTED)는 제외
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+    if (!hasUnsavedRef.current || allowLeave.current) return false;
+    if ((nextLocation.state as { keepMounted?: boolean } | null)?.keepMounted) return false;
+    return currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search;
+  });
+  const blockerRef = useRef(blocker);
+  blockerRef.current = blocker;
+
+  // 탭 닫기·새로고침·주소 직접 입력: 브라우저 기본 경고 (문구는 브라우저가 정함)
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!hasUnsavedRef.current || allowLeave.current) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
+
+  const leaveWithoutSaving = () => {
+    if (blocker.state !== 'blocked') return;
+    allowLeave.current = true;
+    blocker.proceed();
+  };
+  const saveAndLeave = () => {
+    if (blocker.state !== 'blocked' || !savedId || saving) return;
+    leaveAfterSave.current = true;
+    submitSave('update', saveName);
+  };
+
   const saveStatus = saving
     ? { text: '저장 중…', tone: 'muted' as const }
     : saveError
       ? { text: '저장 실패', tone: 'error' as const }
-      : dirty && (savedId || Object.keys(chartConfigs).length > 0)
+      : hasUnsaved
         ? { text: '저장되지 않은 변경', tone: 'muted' as const }
         : savedId && savedAt
           ? { text: `저장됨 · ${formatSavedAt(savedAt)}`, tone: 'muted' as const }
@@ -520,6 +567,28 @@ const Visualization = () => {
               }}
             />
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* 저장하지 않은 변경이 있을 때 다른 화면으로 이동하려 하면 */}
+      <Dialog open={blocker.state === 'blocked'} onOpenChange={(open) => { if (!open && !saving) blocker.reset?.(); }}>
+        <DialogContent className="sm:max-w-[400px] rounded-xl shadow-lg">
+          <DialogHeader>
+            <DialogTitle>저장하지 않은 변경이 있습니다</DialogTitle>
+            <DialogDescription>
+              {savedId
+                ? '이대로 나가면 마지막 저장 이후의 변경이 사라집니다.'
+                : '아직 저장하지 않은 대시보드입니다. 이대로 나가면 지금 화면이 사라집니다.'}
+            </DialogDescription>
+          </DialogHeader>
+          {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button variant="ghost" onClick={() => blocker.reset?.()} disabled={saving}>계속 편집</Button>
+            <Button variant="outline" onClick={leaveWithoutSaving} disabled={saving}>저장하지 않고 나가기</Button>
+            {savedId && (
+              <Button onClick={saveAndLeave} disabled={saving}>{saving ? '저장 중…' : '저장하고 나가기'}</Button>
+            )}
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
