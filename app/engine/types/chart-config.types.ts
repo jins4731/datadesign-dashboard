@@ -3,13 +3,13 @@ import type { ItemBind } from "./binding.types";
 import type { Dataset, Legend, PieSeries, Series, Title, Tooltip, Xaxis, Yaxis } from "./echart-options.types";
 
 /** ECharts 로 그리는 차트 */
-export type EChartType = 'bar' | 'line' | 'scatter' | 'pie' | 'funnel' | 'calendar' | 'heatmap' | 'treemap';
+export type EChartType = 'bar' | 'line' | 'scatter' | 'pie' | 'funnel' | 'calendar' | 'heatmap' | 'treemap' | 'map';
 /** ECharts 가 아닌 React 로 직접 그리는 아이템 */
 export type WidgetType = 'kpi' | 'table' | 'progress';
 /** 대시보드 아이템 종류 */
 export type ChartType = EChartType | WidgetType;
 
-export const ECHART_TYPES: EChartType[] = ['bar', 'line', 'scatter', 'pie', 'funnel', 'calendar', 'heatmap', 'treemap'];
+export const ECHART_TYPES: EChartType[] = ['bar', 'line', 'scatter', 'pie', 'funnel', 'calendar', 'heatmap', 'treemap', 'map'];
 export const isEChartType = (type: ChartType): type is EChartType => (ECHART_TYPES as string[]).includes(type);
 
 /** ECharts 라이브러리에 직접 전달되는 옵션 객체 */

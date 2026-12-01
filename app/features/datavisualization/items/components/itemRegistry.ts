@@ -16,6 +16,7 @@ export const ITEM_COMPONENTS: Record<ChartType, ComponentType<ItemProps>> = {
   calendar: ChartItem,
   heatmap: ChartItem,
   treemap: ChartItem,
+  map: ChartItem,
   kpi: KpiItem,
   table: TableItem,
   progress: ProgressItem,
