@@ -7,7 +7,8 @@ export function runEngine(rawData: any[], type: EChartType, config: ResolvedChar
   const { dataMapping } = config;
   // 묶기·집계, 날짜 차원은 시간 순 정렬 후 "2025년 1분기" 같은 표시용 라벨로 변환
   const aggregated = aggregateRows(rawData, dataMapping.dimensions, dataMapping.measures, {
-    formatLabels: type !== 'calendar',
+    // 달력: 실제 날짜가 필요 / 히트맵: 두 축을 각각 시간 순으로 정렬한 뒤 직접 라벨로 바꿈
+    formatLabels: type !== 'calendar' && type !== 'heatmap',
   });
   return buildEChartsOptions(type, aggregated, config);
 }
