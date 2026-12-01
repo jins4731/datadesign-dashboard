@@ -63,3 +63,12 @@ export async function getDashboard(id: string, userId: string) {
     .where(and(eq(dashboards.id, id), eq(dashboards.userId, userId)));
   return row ?? null;
 }
+
+/** 대시보드 삭제 (복구 불가). 본인 것만 지워지며, 지운 것이 없으면 false */
+export async function deleteDashboard({ id, userId }: { id: string; userId: string }) {
+  const rows = await db
+    .delete(dashboards)
+    .where(and(eq(dashboards.id, id), eq(dashboards.userId, userId)))
+    .returning({ id: dashboards.id });
+  return rows.length > 0;
+}
