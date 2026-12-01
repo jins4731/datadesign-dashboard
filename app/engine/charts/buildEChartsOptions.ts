@@ -4,6 +4,8 @@ import { buildAxisChart } from "./axisChart";
 import { buildPieChart } from "./pieChart";
 import { buildFunnelChart } from "./funnelChart";
 import { buildCalendarChart } from "./calendarChart";
+import { buildHeatmapChart } from "./heatmapChart";
+import { buildTreemapChart } from "./treemapChart";
 
 export function buildEChartsOptions(
   type: EChartType,
@@ -15,5 +17,7 @@ export function buildEChartsOptions(
   }
   if (type === 'funnel') return buildFunnelChart(aggregated, config);
   if (type === 'calendar') return buildCalendarChart(aggregated, config);
+  if (type === 'heatmap') return buildHeatmapChart(aggregated, config);
+  if (type === 'treemap') return buildTreemapChart(aggregated, config);
   return buildAxisChart(type, aggregated, config);
 }

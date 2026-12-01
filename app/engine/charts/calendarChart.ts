@@ -1,5 +1,5 @@
 import { DEFAULT_TEXT_STYLE } from "../default/echart-options.defaults";
-import { CHART_FONT, CHART_INK, chartTooltip } from "./chartStyle";
+import { CHART_FONT, CHART_INK, chartTooltip, EMPTY_CELL, SEQUENTIAL_VIOLET } from "./chartStyle";
 import type { AggregatedRow } from "../types/aggregation.types";
 import type { EChartsOptions, ResolvedChartConfig } from "../types/chart-config.types";
 import type { Series } from "../types/echart-options.types";
@@ -9,10 +9,6 @@ import { formatCompact, formatNumber } from "../utils/format";
 const DAY_MS = 86_400_000;
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const MONTHS = Array.from({ length: 12 }, (_, i) => `${i + 1}월`);
-/** 순차 팔레트: 브랜드 바이올렛 한 색, 옅음 → 진함 */
-const SEQUENTIAL = ['#ebe6fc', '#b7a6f1', '#8a6fe8', '#6a4ce2', '#47309f'];
-/** 값이 없는 날 */
-const EMPTY_CELL = '#f4f4f5';
 
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const toMs = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
@@ -103,7 +99,7 @@ export function buildCalendarChart(aggregated: AggregatedRow[], config: Resolved
       text: [formatCompact(max), formatCompact(min)],
       textGap: 6,
       textStyle: { color: CHART_INK.axisLabel, fontSize: 11 },
-      inRange: { color: SEQUENTIAL },
+      inRange: { color: SEQUENTIAL_VIOLET },
     },
     tooltip: chartTooltip({
       trigger: 'item',

@@ -18,6 +18,11 @@ export const CHART_INK = {
   surface: '#ffffff',
 };
 
+/** 순차 팔레트(크기): 브랜드 바이올렛 한 색, 옅음 → 진함. 달력·히트맵 공용 */
+export const SEQUENTIAL_VIOLET = ['#ebe6fc', '#b7a6f1', '#8a6fe8', '#6a4ce2', '#47309f'];
+/** 값이 없는 칸 */
+export const EMPTY_CELL = '#f4f4f5';
+
 /** 툴팁: 흰 카드 + 천 단위 구분 숫자 */
 export function chartTooltip(extra: { trigger: 'item' | 'axis'; [key: string]: unknown }) {
   return {

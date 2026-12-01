@@ -1,4 +1,4 @@
-import { CalendarDays, ChartBar, ChartLine, ChartPie, ChartScatter, Database, Filter, Gauge, Plus, Sheet, Target } from "lucide-react";
+import { CalendarDays, ChartBar, Grid3x3, LayoutGrid, ChartLine, ChartPie, ChartScatter, Database, Filter, Gauge, Plus, Sheet, Target } from "lucide-react";
 import { Button } from "~/common/components/ui/button";
 import {
   DropdownMenu,
@@ -21,6 +21,8 @@ const CHARTS: ItemOption[] = [
   { type: "scatter", icon: ChartScatter, label: "산점도", description: "값의 분포" },
   { type: "funnel", icon: Filter, label: "퍼널", description: "단계별 전환" },
   { type: "calendar", icon: CalendarDays, label: "달력 히트맵", description: "날짜별 값의 강약" },
+  { type: "heatmap", icon: Grid3x3, label: "히트맵", description: "두 기준이 만나는 값의 강약" },
+  { type: "treemap", icon: LayoutGrid, label: "트리맵", description: "분류별 비중을 면적으로" },
 ];
 
 const WIDGETS: ItemOption[] = [

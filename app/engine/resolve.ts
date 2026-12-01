@@ -23,6 +23,8 @@ import { createAxisChartOptions } from "./charts/axisChart";
 import { createPieChartOptions } from "./charts/pieChart";
 import { createFunnelChartOptions } from "./charts/funnelChart";
 import { createCalendarChartOptions } from "./charts/calendarChart";
+import { createHeatmapChartOptions } from "./charts/heatmapChart";
+import { createTreemapChartOptions } from "./charts/treemapChart";
 
 export type ResolveResult =
   | { ok: true; table: TableNode; data: any[]; config: ResolvedChartConfig }
@@ -120,10 +122,23 @@ export function createDefaultBind(type: ChartType, table: TableNode | undefined)
   const firstNumber = table.children.find((c) => c.type === 'number');
   const firstDate = table.children.find((c) => c.type === 'date');
 
+  // 필수 차원 칸이 여럿이면(히트맵 가로·세로) 텍스트 → 날짜 → 나머지 순으로 서로 다른 컬럼을 고름
+  const dimensionCandidates = [
+    ...table.children.filter((c) => c.type === 'string'),
+    ...table.children.filter((c) => c.type === 'date'),
+  ];
+  const usedDims = new Set<string>();
+
   for (const slot of ITEM_SPECS[type].slots) {
     // 선택 칸("구분" 등)은 비워 둠 — 같은 컬럼이 X축과 구분에 동시에 들어가지 않도록
     if (slot.kind === 'dimension' && slot.required && firstText) {
-      bind[slot.key] = [{ ref: columnRef(firstText.label), sort: 'asc' }];
+      const column = dimensionCandidates.find((c) => !usedDims.has(c.label)) ?? firstText;
+      usedDims.add(column.label);
+      bind[slot.key] = [
+        column.type === 'date'
+          ? { ref: columnRef(column.label), grain: DEFAULT_DATE_GRAIN }
+          : { ref: columnRef(column.label), sort: 'asc' },
+      ];
     }
     if (slot.kind === 'date' && firstDate) {
       bind[slot.key] = [{ ref: columnRef(firstDate.label), grain: slot.grain ?? DEFAULT_DATE_GRAIN }];
@@ -141,6 +156,8 @@ export function createDefaultOptions(type: ChartType): EChartsOptions {
   if (type === 'pie') return createPieChartOptions();
   if (type === 'funnel') return createFunnelChartOptions();
   if (type === 'calendar') return createCalendarChartOptions();
+  if (type === 'heatmap') return createHeatmapChartOptions();
+  if (type === 'treemap') return createTreemapChartOptions();
   if (isEChartType(type)) return createAxisChartOptions(type);
   // ECharts 가 아닌 아이템은 제목만 사용
   return {

@@ -72,6 +72,22 @@ export const ITEM_SPECS: Record<ChartType, ItemSpec> = {
       { key: 'value', label: '값', kind: 'measure', multiple: false, required: true },
     ],
   },
+  heatmap: {
+    label: '히트맵',
+    slots: [
+      { key: 'x', label: '가로 기준', kind: 'dimension', multiple: false, required: true },
+      { key: 'y', label: '세로 기준', kind: 'dimension', multiple: false, required: true },
+      { key: 'value', label: '값', kind: 'measure', multiple: false, required: true },
+    ],
+  },
+  treemap: {
+    label: '트리맵',
+    slots: [
+      { key: 'group', label: '상위 분류', kind: 'dimension', multiple: false, required: true },
+      { key: 'sub', label: '하위 분류 (선택)', kind: 'dimension', multiple: false, required: false },
+      { key: 'value', label: '값', kind: 'measure', multiple: false, required: true },
+    ],
+  },
   kpi: {
     label: 'KPI 카드',
     slots: [
