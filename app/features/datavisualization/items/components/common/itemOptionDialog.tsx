@@ -36,7 +36,7 @@ const DIALOGS: Record<string, React.FC<OptionDialogProps>> = {
 
 /** 창 제목·설명: 항목 설정(데이터) / 모양 */
 const HEADINGS: Record<string, { title: string; description: string }> = {
-  style: { title: "모양", description: "색상을 고르세요" },
+  style: { title: "모양", description: "표시 방식과 색상을 고르세요" },
 };
 const DEFAULT_HEADING = { title: "항목 설정", description: "제목과 사용할 데이터를 고르세요" };
 
