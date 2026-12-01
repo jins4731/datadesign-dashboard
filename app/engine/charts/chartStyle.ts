@@ -39,3 +39,8 @@ export function withAlpha(hex: string, alpha: number) {
   const [r, g, b] = m.slice(1).map((h) => parseInt(h, 16));
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
+
+/** 툴팁 formatter 로 HTML 을 직접 만들 때 엑셀 값(이름 등)을 그대로 넣지 않도록 */
+export function escapeHtml(text: string) {
+  return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+}

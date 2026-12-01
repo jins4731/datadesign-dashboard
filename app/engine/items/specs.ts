@@ -1,3 +1,4 @@
+import type { DateGrain } from "../types/aggregation.types";
 import type { ChartType } from "../types/chart-config.types";
 
 /**
@@ -17,6 +18,8 @@ export interface SlotSpec {
   required: boolean;
   /** dimension 슬롯 중 값마다 시리즈를 나누는 "구분" 칸 */
   series?: boolean;
+  /** 날짜 단위 고정 (예: 달력 히트맵은 항상 일 단위). 있으면 사용자가 단위를 고를 수 없음 */
+  grain?: DateGrain;
 }
 
 /** 엑셀 컬럼이 아닌, 사용자가 직접 입력하는 값 (예: 목표값) */
@@ -52,6 +55,20 @@ export const ITEM_SPECS: Record<ChartType, ItemSpec> = {
     label: '파이 차트',
     slots: [
       { key: 'category', label: '분류', kind: 'dimension', multiple: false, required: true },
+      { key: 'value', label: '값', kind: 'measure', multiple: false, required: true },
+    ],
+  },
+  funnel: {
+    label: '퍼널',
+    slots: [
+      { key: 'stage', label: '단계', kind: 'dimension', multiple: false, required: true },
+      { key: 'value', label: '값', kind: 'measure', multiple: false, required: true },
+    ],
+  },
+  calendar: {
+    label: '달력 히트맵',
+    slots: [
+      { key: 'date', label: '날짜', kind: 'date', multiple: false, required: true, grain: 'day' },
       { key: 'value', label: '값', kind: 'measure', multiple: false, required: true },
     ],
   },
