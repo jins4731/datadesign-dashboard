@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { DialogClose, DialogFooter, DialogHeader, DialogTitle } from "~/common/components/ui/dialog";
 import { Button } from "~/common/components/ui/button";
-import type { ChartSettings, ChartType, EChartsOptions } from "~/engine/types/chart-config.types";
+import type { ChartDisplay, ChartSettings, ChartType, EChartsOptions } from "~/engine/types/chart-config.types";
 import type { ItemBind } from "~/engine/types/binding.types";
 import type { ActiveOption } from "~/features/datavisualization/pages/visualization";
 import { CHART_OPTION_SUPPORT } from "~/engine/default/echart-options.defaults";
@@ -16,6 +16,7 @@ export type optionConfig = {
   bind: ItemBind;
   params?: Record<string, number | null>;
   options?: EChartsOptions;
+  display?: ChartDisplay;
 };
 
 export interface OptionDialogProps {
@@ -40,7 +41,7 @@ const ItemOptionDialog = ({
   activeOption: ActiveOption;
   settings: ChartSettings;
   context: SlotEditorContext;
-  onApply: (next: Pick<ChartSettings, "bind" | "options" | "params">) => void;
+  onApply: (next: Pick<ChartSettings, "bind" | "options" | "params" | "display">) => void;
   close: () => void;
 }) => {
   const [config, setConfig] = useState<optionConfig>(() => ({
@@ -48,6 +49,7 @@ const ItemOptionDialog = ({
     bind: settings.bind,
     params: settings.params,
     options: settings.options,
+    display: settings.display,
   }));
 
   const { componentType } = activeOption;
@@ -73,7 +75,7 @@ const ItemOptionDialog = ({
         </DialogClose>
         <Button
           onClick={() => {
-            onApply({ bind: config.bind, params: config.params, options: config.options });
+            onApply({ bind: config.bind, params: config.params, options: config.options, display: config.display });
             close();
           }}
         >

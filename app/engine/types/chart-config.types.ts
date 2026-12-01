@@ -44,6 +44,15 @@ export interface ChartSettings {
   filters?: FilterRule[];
   /** 제목 등 표현 옵션. ECharts 가 아닌 아이템은 title 만 사용 */
   options?: EChartsOptions;
+  /** 막대·라인 표시 방식 (누적, 가로) */
+  display?: ChartDisplay;
+}
+
+export interface ChartDisplay {
+  /** 시리즈를 위로 쌓기 (막대: 누적 막대, 라인: 누적 영역) */
+  stacked?: boolean;
+  /** 막대를 가로로 (순위·긴 이름에 적합). 막대 차트만 */
+  horizontal?: boolean;
 }
 
 /** 엔진(차트 빌더)에 들어가는 형태: 슬롯을 실제 컬럼으로 바꾼 결과 */
@@ -53,4 +62,5 @@ export interface ResolvedChartConfig {
     measures: MeasureField[];
   };
   options?: EChartsOptions;
+  display?: ChartDisplay;
 }

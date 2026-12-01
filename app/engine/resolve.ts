@@ -72,7 +72,15 @@ export function resolveItem(
         usedKeys.add(column);
         // 같은 매핑이라도 연결된 컬럼이 날짜일 때만 단위로 묶음 (텍스트 "2025-01" 같은 컬럼은 그대로)
         const grain = columnTypes.get(column) === 'date' ? value.grain ?? DEFAULT_DATE_GRAIN : undefined;
-        dimensions.push({ field: column, label: column, parentId: table.id, sort: value.sort ?? 'asc', isSelected: true, grain });
+        dimensions.push({
+          field: column,
+          label: column,
+          parentId: table.id,
+          sort: value.sort ?? 'asc',
+          isSelected: true,
+          grain,
+          ...(slot.series ? { isSeries: true } : {}),
+        });
       } else {
         const agg = value.agg ?? 'sum';
         // 같은 컬럼을 다른 집계로 두 번 쓰면 집계 결과 키가 겹치므로 라벨을 구분
@@ -97,7 +105,7 @@ export function resolveItem(
     ok: true,
     table,
     data: dataTable.data,
-    config: { dataMapping: { dimensions, measures }, options: settings.options },
+    config: { dataMapping: { dimensions, measures }, options: settings.options, display: settings.display },
   };
 }
 
@@ -111,7 +119,8 @@ export function createDefaultBind(type: ChartType, table: TableNode | undefined)
   const firstDate = table.children.find((c) => c.type === 'date');
 
   for (const slot of ITEM_SPECS[type].slots) {
-    if (slot.kind === 'dimension' && firstText) {
+    // 선택 칸("구분" 등)은 비워 둠 — 같은 컬럼이 X축과 구분에 동시에 들어가지 않도록
+    if (slot.kind === 'dimension' && slot.required && firstText) {
       bind[slot.key] = [{ ref: columnRef(firstText.label), sort: 'asc' }];
     }
     if (slot.kind === 'date' && firstDate) {

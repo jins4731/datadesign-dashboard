@@ -15,6 +15,8 @@ export interface DimensionField {
   isSelected: boolean;
   /** 날짜 컬럼일 때 묶는 단위. 있으면 값을 단위별 구간(예: 2025-01)으로 바꿔 묶고 시간 순으로 정렬 */
   grain?: DateGrain;
+  /** "구분" 슬롯에서 온 차원: 이 값마다 별도 시리즈(막대·선)로 나눔 */
+  isSeries?: boolean;
 }
 
 export interface MeasureField {
