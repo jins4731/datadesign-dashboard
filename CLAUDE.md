@@ -21,7 +21,7 @@ npx drizzle-kit generate  # ./drizzle 에 마이그레이션 생성
 
 ## 기술 스택 (실제 사용 중인 것)
 
-React 19 + React Router v7 framework mode (SSR 활성화, `vercelPreset`, Vercel `icn1` 리전에 배포. Dockerfile도 존재). Tailwind v4 + shadcn/ui (new-york 스타일, 컴포넌트는 `app/common/components/ui`, 경로 별칭 `~/*` → `app/*`). (`package.json`의 `@mui/*`는 지금 코드에서 쓰지 않음) 차트: `echarts-for-react`. 레이아웃: `flexlayout-react`. Excel 파싱: `xlsx`.
+React 19 + React Router v7 framework mode (SSR 활성화, `vercelPreset`, Vercel `icn1` 리전에 배포. Dockerfile도 존재). Tailwind v4 + shadcn/ui (new-york 스타일, 컴포넌트는 `app/common/components/ui`, 경로 별칭 `~/*` → `app/*`). 차트: `echarts-for-react`. 레이아웃: `flexlayout-react`. Excel 파싱: `xlsx`.
 
 **README의 백엔드 설명은 최신이 아닙니다:** README에는 TypeORM/better-sqlite3로 되어 있지만, 실제 영속화는 **Drizzle ORM + `postgres` (Supabase Postgres)** 입니다. `app/server/db/index.ts`의 `prepare: false`는 Supabase Transaction pooler 때문에 필수이므로 제거하지 마세요.
 
