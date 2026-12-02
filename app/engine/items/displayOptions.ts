@@ -89,6 +89,16 @@ export const DISPLAY_OPTIONS: Partial<Record<ChartType, DisplayOptionSpec[]>> = 
       ],
       description: '자동: 선이 하나이거나 누적일 때만',
     },
+    {
+      key: 'topN',
+      label: '상위 N개만',
+      kind: 'number',
+      placeholder: '전체',
+      min: 1,
+      max: 50,
+      description: '값이 큰 항목만 남김 (순서는 그대로, 나머지는 뺌)',
+      when: (ctx) => !ctx.dateX,
+    },
   ],
   pie: [
     { key: 'donut', label: '도넛 모양', kind: 'boolean', default: true },

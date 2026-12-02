@@ -11,7 +11,7 @@ export const SETTINGS_TABS: { key: SettingsTabKey; label: string }[] = [
 ];
 
 /** 패널이 편집하는 아이템 설정 (편집 즉시 대시보드에 반영됨) */
-export type SettingsDraft = Pick<ChartSettings, "type" | "bind" | "params" | "options" | "display" | "style" | "filters">;
+export type SettingsDraft = Pick<ChartSettings, "type" | "bind" | "params" | "options" | "display" | "style" | "filters" | "resultFilter">;
 
 /** 모든 섹션 컴포넌트의 공통 props */
 export interface SectionProps {

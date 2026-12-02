@@ -117,7 +117,7 @@ export function resolveItem(
       const column = resolveColumn(ref, source);
       return column && columnTypes.has(column) ? column : null;
     }),
-    config: { dataMapping: { dimensions, measures }, options: settings.options, display: settings.display, style: settings.style },
+    config: { dataMapping: { dimensions, measures }, options: settings.options, display: settings.display, style: settings.style, resultFilter: settings.resultFilter },
   };
 }
 
