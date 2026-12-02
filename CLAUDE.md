@@ -21,19 +21,20 @@ npx drizzle-kit generate  # ./drizzle 에 마이그레이션 생성
 
 ## 기술 스택 (실제 사용 중인 것)
 
-React 19 + React Router v7 framework mode (SSR 활성화, `vercelPreset`, Vercel `icn1` 리전에 배포. Dockerfile도 존재). Tailwind v4 + shadcn/ui (new-york 스타일, 컴포넌트는 `app/common/components/ui`, 경로 별칭 `~/*` → `app/*`), 일부 MUI 사용. 차트: `echarts-for-react`. 레이아웃: `flexlayout-react`. Excel 파싱: `xlsx`.
+React 19 + React Router v7 framework mode (SSR 활성화, `vercelPreset`, Vercel `icn1` 리전에 배포. Dockerfile도 존재). Tailwind v4 + shadcn/ui (new-york 스타일, 컴포넌트는 `app/common/components/ui`, 경로 별칭 `~/*` → `app/*`). (`package.json`의 `@mui/*`는 지금 코드에서 쓰지 않음) 차트: `echarts-for-react`. 레이아웃: `flexlayout-react`. Excel 파싱: `xlsx`.
 
 **README의 백엔드 설명은 최신이 아닙니다:** README에는 TypeORM/better-sqlite3로 되어 있지만, 실제 영속화는 **Drizzle ORM + `postgres` (Supabase Postgres)** 입니다. `app/server/db/index.ts`의 `prepare: false`는 Supabase Transaction pooler 때문에 필수이므로 제거하지 마세요.
 
 ## 아키텍처
 
 ### 라우팅 & 인증
-- 라우트는 `app/routes.ts`에 명시적으로 선언합니다 (파일 기반 라우팅 아님). 페이지는 `app/features/<feature>/pages/`에 위치합니다. `features/datatables`는 존재하지만 라우트에 연결되어 있지 않습니다.
+- 라우트는 `app/routes.ts`에 명시적으로 선언합니다 (파일 기반 라우팅 아님). 페이지는 `app/features/<feature>/pages/`에 위치합니다.
 - 화면은 세 갈래입니다:
   - `/` 랜딩 페이지 (`features/marketing`, 로그인 없이 공개), `/terms`·`/privacy` 이용약관·개인정보처리방침 (`features/legal`, 운영자 정보는 `legal-info.ts` 한 곳에서 관리 — 비어 있으면 페이지에 "입력 필요"로 표시. 수집 항목·쿠키·위탁사·저장 위치 등 내용은 실제 동작을 적은 것이므로 결제·분석 도구·탈퇴 기능 등을 추가하면 함께 고쳐야 함)
   - `/auth/*` 로그인·회원가입 (단독 화면)
-  - 앱 화면: `features/app-shell/app-layout.tsx` 레이아웃 라우트(사이드바 + 상단 바, 로더에서 `requireUser`) 아래에 `/app`(홈) · `/fileupload` · `/templates` · `/visualization`
+  - 앱 화면: `features/app-shell/app-layout.tsx` 레이아웃 라우트(로더에서 `requireUser`) 아래에 `/app`(홈) · `/fileupload` · `/templates` · `/visualization`
   - 로그인 후 이동·로그인 상태에서 `/auth/*` 접근 시 `/app`, 로그아웃 후 `/`
+  - 화면 틀: 왼쪽 `app-shell/app-sidebar.tsx`(메뉴 — 하위 경로도 선택 표시, "올린 데이터" 시트 목록·행/열 수·삭제 확인, 맨 아래 계정 메뉴의 로그아웃 = `/auth/logout` POST, 접으면 아이콘 줄) + 상단 바(사이드바 토글·로고·페이지 도구 슬롯). 이메일·로그아웃은 상단 바가 아니라 계정 메뉴에 있습니다.
 - `root.tsx`는 문서 틀(`Layout`)과 업로드 데이터 상태만 가지며, 화면 틀은 각 레이아웃이 그립니다. 랜딩 페이지 문구(FAQ 등)는 현재 제품 동작을 그대로 적은 것이므로 기능이 바뀌면 함께 고칩니다.
 - 라우트 타입은 생성되는 `./+types/<route>`에서 가져옵니다 (라우트 변경 후 `typecheck`/dev 실행으로 재생성).
 - 서버 전용 코드는 `app/server/*.server.ts`에 있습니다. 인증은 `@supabase/ssr`로 요청 쿠키를 파싱하며, `createSupabaseServerClient`가 반환하는 `responseHeaders`를 Set-Cookie 전달을 위해 응답에 포함해야 합니다.
