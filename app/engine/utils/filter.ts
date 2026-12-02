@@ -29,6 +29,22 @@ export function isActiveFilter(f: ItemFilter): boolean {
   return Boolean(f.from || f.to);
 }
 
+/** 조건 종류마다 받을 수 있는 컬럼 타입 (대시보드 필터가 다른 시트의 같은 이름 컬럼에 걸릴 때 확인) */
+export const FILTER_COLUMN_TYPE: Record<ItemFilter["kind"], string> = { values: "string", range: "number", dateRange: "date" };
+
+export type AppliedFilter = { f: ItemFilter; column: string };
+
+/** 실제로 적용될 조건만 (빈 조건·컬럼을 찾을 수 없는 조건 제외) */
+export function appliedFilters(
+  filters: ItemFilter[] | undefined,
+  columnOf: (ref: FieldRef, filter: ItemFilter) => string | null,
+): AppliedFilter[] {
+  return (filters ?? [])
+    .filter(isActiveFilter)
+    .map((f) => ({ f, column: columnOf(f.ref, f) }))
+    .filter((x): x is AppliedFilter => Boolean(x.column));
+}
+
 /**
  * 행 걸러내기. 모든 조건을 만족하는 행만 남김 (AND).
  * columnOf 로 참조를 실제 컬럼명으로 바꾸며, 컬럼을 찾을 수 없는 조건은 무시.
@@ -36,12 +52,13 @@ export function isActiveFilter(f: ItemFilter): boolean {
 export function applyItemFilters<T extends Record<string, unknown>>(
   rows: T[],
   filters: ItemFilter[] | undefined,
-  columnOf: (ref: FieldRef) => string | null,
+  columnOf: (ref: FieldRef, filter: ItemFilter) => string | null,
 ): T[] {
-  const active = (filters ?? [])
-    .filter(isActiveFilter)
-    .map((f) => ({ f, column: columnOf(f.ref) }))
-    .filter((x): x is { f: ItemFilter; column: string } => Boolean(x.column));
+  return filterRows(rows, appliedFilters(filters, columnOf));
+}
+
+/** 이미 해석된 조건들로 행 걸러내기 */
+export function filterRows<T extends Record<string, unknown>>(rows: T[], active: AppliedFilter[]): T[] {
   if (active.length === 0) return rows;
 
   const tests = active.map(({ f, column }) => {

@@ -20,7 +20,7 @@ import {
   type WidgetType,
 } from "./types/chart-config.types";
 import { createAxisChartOptions } from "./charts/axisChart";
-import { applyItemFilters } from "./utils/filter";
+import { appliedFilters, filterRows, FILTER_COLUMN_TYPE, type ItemFilter } from "./utils/filter";
 import { createPieChartOptions } from "./charts/pieChart";
 import { createFunnelChartOptions } from "./charts/funnelChart";
 import { createCalendarChartOptions } from "./charts/calendarChart";
@@ -30,7 +30,17 @@ import { createMapChartOptions } from "./charts/mapChart";
 import { createWaterfallChartOptions } from "./charts/waterfallChart";
 
 export type ResolveResult =
-  | { ok: true; table: TableNode; data: any[]; config: ResolvedChartConfig }
+  | {
+      ok: true;
+      table: TableNode;
+      /** 필터(항목 + 대시보드)를 적용한 행 */
+      data: any[];
+      config: ResolvedChartConfig;
+      /** 실제로 행을 거르는 조건이 있는지 (KPI 의 "필터 적용" 표시) */
+      filtered: boolean;
+      /** 그중 대시보드 필터 수 */
+      dashboardFilters: number;
+    }
   | { ok: false; reason: 'no-table' | 'missing-slot'; missingSlots: string[] };
 
 /** 참조를 실제 컬럼명으로. 역할이면 소스의 매핑을, 컬럼이면 그대로 사용 */
@@ -47,6 +57,8 @@ export function resolveItem(
   settings: ChartSettings,
   mapping: DataMapping,
   dataTables: TableData[],
+  /** 대시보드 전체 필터: 컬럼 이름으로 걸며, 이 시트에 같은 이름·종류의 컬럼이 있을 때만 적용 */
+  dashboardFilters?: ItemFilter[],
 ): ResolveResult {
   const source = mapping.sources[settings.source];
   const dataTable = source?.tableId
@@ -108,15 +120,24 @@ export function resolveItem(
 
   if (missingSlots.length > 0) return { ok: false, reason: 'missing-slot', missingSlots };
 
+  // 필터: 모든 차트·위젯이 같은 걸러진 행을 씀 (항목 조건 AND 대시보드 조건)
+  // 시트에 없는 컬럼(이름이 바뀐 엑셀 등)을 가리키는 조건은 무시 — 차트가 통째로 비지 않도록
+  const itemApplied = appliedFilters(settings.filters, (ref) => {
+    const column = resolveColumn(ref, source);
+    return column && columnTypes.has(column) ? column : null;
+  });
+  // 대시보드 필터는 컬럼 이름으로 걸므로, 이 시트에 같은 이름·같은 종류의 컬럼이 있을 때만 적용
+  const dashboardApplied = appliedFilters(dashboardFilters, (ref, f) =>
+    !isRoleRef(ref) && columnTypes.get(ref.column) === FILTER_COLUMN_TYPE[f.kind] ? ref.column : null,
+  );
+  const applied = [...itemApplied, ...dashboardApplied];
+
   return {
     ok: true,
     table,
-    // 필터: 모든 차트·위젯이 같은 걸러진 행을 씀 (컬럼 참조는 매핑으로 해석)
-    // 시트에 없는 컬럼(이름이 바뀐 엑셀 등)을 가리키는 조건은 무시 — 차트가 통째로 비지 않도록
-    data: applyItemFilters(dataTable.data, settings.filters, (ref) => {
-      const column = resolveColumn(ref, source);
-      return column && columnTypes.has(column) ? column : null;
-    }),
+    data: filterRows(dataTable.data, applied),
+    filtered: applied.length > 0,
+    dashboardFilters: dashboardApplied.length,
     config: { dataMapping: { dimensions, measures }, options: settings.options, display: settings.display, style: settings.style, resultFilter: settings.resultFilter },
   };
 }

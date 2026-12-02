@@ -35,6 +35,7 @@ export function SettingsPanelContainer({
   const settings = useDashboard((s) => s.chartConfigs[itemId]);
   const mapping = useDashboard((s) => s.mapping);
   const dataTables = useDashboard((s) => s.dataTables);
+  const dashboardFilters = useDashboard((s) => s.dashboardFilters);
 
   useEffect(() => {
     if (!settings) onMissing();
@@ -49,7 +50,7 @@ export function SettingsPanelContainer({
     return {
       table,
       // 서식 탭이 항목별 색 목록(파이 조각·구분 값 등)을 만들 때 사용
-      resolved: resolveItem(settings, mapping, dataTables),
+      resolved: resolveItem(settings, mapping, dataTables, dashboardFilters),
       rows: dataTable?.data,
       roles: (templateSource?.roles ?? []).map((role) => ({
         key: role.key,
@@ -58,7 +59,7 @@ export function SettingsPanelContainer({
         column: source?.columns[role.key] ?? null,
       })),
     };
-  }, [settings, mapping, dataTables, template]);
+  }, [settings, mapping, dataTables, dashboardFilters, template]);
 
   if (!settings || !context) return null;
   return (

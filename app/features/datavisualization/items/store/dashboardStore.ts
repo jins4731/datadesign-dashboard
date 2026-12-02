@@ -2,6 +2,7 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 import type { ChartSettings } from "~/engine/types/chart-config.types";
 import type { DataMapping } from "~/engine/types/binding.types";
 import type { TableData } from "~/root";
+import type { ItemFilter } from "~/engine/utils/filter";
 
 export type ChartConfigMap = Record<string, ChartSettings>;
 
@@ -10,6 +11,8 @@ export interface DashboardState {
   chartConfigs: ChartConfigMap;
   mapping: DataMapping;
   dataTables: TableData[];
+  /** 대시보드 전체 필터 (컬럼 이름 기준, 그 컬럼이 있는 시트의 항목에 모두 적용) */
+  dashboardFilters: ItemFilter[];
 }
 
 /**
