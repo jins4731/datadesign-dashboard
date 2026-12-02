@@ -3,14 +3,15 @@ import type { ChartSettings } from "~/engine/types/chart-config.types";
 import type { SlotEditorContext } from "../common/slotEditor";
 
 /** 설정 패널의 탭. 새 탭(예: 필터)은 여기에 추가하고 섹션의 tab 으로 연결 */
-export type SettingsTabKey = "data" | "format";
+export type SettingsTabKey = "data" | "filter" | "format";
 export const SETTINGS_TABS: { key: SettingsTabKey; label: string }[] = [
   { key: "data", label: "데이터" },
+  { key: "filter", label: "필터" },
   { key: "format", label: "서식" },
 ];
 
 /** 패널이 편집하는 아이템 설정 (편집 즉시 대시보드에 반영됨) */
-export type SettingsDraft = Pick<ChartSettings, "type" | "bind" | "params" | "options" | "display" | "style">;
+export type SettingsDraft = Pick<ChartSettings, "type" | "bind" | "params" | "options" | "display" | "style" | "filters">;
 
 /** 모든 섹션 컴포넌트의 공통 props */
 export interface SectionProps {
@@ -44,6 +45,8 @@ export function targetFromOption(componentType: string): SettingsTarget {
       return { tab: "format", section: "axis" };
     case "style":
       return { tab: "format" };
+    case "filter":
+      return { tab: "filter" };
     case "xAxis":
     case "series":
     case "title":

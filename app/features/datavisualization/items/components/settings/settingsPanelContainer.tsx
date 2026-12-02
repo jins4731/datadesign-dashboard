@@ -43,12 +43,14 @@ export function SettingsPanelContainer({
   const context = useMemo<SlotEditorContext | null>(() => {
     if (!settings) return null;
     const source = mapping.sources[settings.source];
-    const table = dataTables.find((dt) => dt.table.id === source?.tableId)?.table;
+    const dataTable = dataTables.find((dt) => dt.table.id === source?.tableId);
+    const table = dataTable?.table;
     const templateSource = template?.sources.find((s) => s.key === settings.source);
     return {
       table,
       // 서식 탭이 항목별 색 목록(파이 조각·구분 값 등)을 만들 때 사용
       resolved: resolveItem(settings, mapping, dataTables),
+      rows: dataTable?.data,
       roles: (templateSource?.roles ?? []).map((role) => ({
         key: role.key,
         label: role.label,
