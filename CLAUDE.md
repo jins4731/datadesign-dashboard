@@ -79,7 +79,8 @@ React 19 + React Router v7 framework mode (SSR 활성화, `vercelPreset`, Vercel
 - 위젯은 ECharts 클릭 이벤트가 없으므로 패널 머리글의 ⚙ 버튼으로 설정 패널을 엽니다 (`WidgetFrame`은 본문·미연결 안내만 담당).
 
 ### 대시보드 (`features/datavisualization`)
-- `useLayoutItems`는 함께 동기화되어야 하는 세 상태를 관리합니다: flexlayout `Model`, `chartConfigs: Record<itemId, ChartSettings>`, `mapping: DataMapping`. 아이템 id는 `item-<type>-<n>`이며 탭의 `component`가 차트 타입입니다.
+- **상태 저장소** (`items/store/dashboardStore.ts`): `chartConfigs: Record<itemId, ChartSettings>`, `mapping: DataMapping`, `dataTables`는 React 상태가 아니라 옵저버 패턴 저장소(`subscribe`/`getState`/`setState`)에 있고, 컴포넌트는 `useDashboard(selector)`(`useSyncExternalStore`, Redux `useSelector`와 같은 개념)로 **필요한 부분만 구독**합니다. 각 패널은 `ItemContainer`(`React.memo`)가 자기 설정만 구독해 `resolveItem`까지 하므로, **항목 하나를 바꾸면 그 항목만 다시 렌더·계산**되고 대시보드 페이지는 렌더되지 않습니다(매핑·데이터 변경은 전부 재계산 — 정상). 규칙: 상태는 불변으로 바꾸고(`{ ...prev, [id]: next }` — 다른 항목은 같은 객체 유지), 셀렉터에서 새 객체·배열을 만들어 돌려주지 말 것(무한 렌더), 페이지는 저장·취소 등 이벤트 때 `store.getState()`로 읽고 구독은 항목 수(`itemCount`)만. `ItemContainer`에 넘기는 함수는 항상 같은 참조(ref + `useCallback`)여야 memo가 유지됩니다. 항목 컴포넌트(`ChartItem` 등)는 props만 받는 순수 컴포넌트로 남겨 템플릿 미리보기에서 그대로 재사용합니다.
+- `useLayoutItems`는 flexlayout `Model`과 저장소를 만들고 `addItem`·`removeItem`·`updateItemConfigBatch`·`replaceItemConfig`를 제공합니다 (항목 추가·삭제는 Model 을 새로 만들므로 전체가 다시 그려짐). 아이템 id는 `item-<type>-<n>`이며 탭의 `component`가 차트 타입입니다.
 - `visualization.tsx`가 `resolveItem` 결과를 `useMemo`로 계산해 `ITEM_COMPONENTS[type]`(차트는 공통 `ChartItem`, 위젯은 KPI/표/목표 진행 컴포넌트)에 넘깁니다.
 - **항목 제목은 패널 머리글(flexlayout 탭 이름) 하나뿐입니다.** ECharts 제목은 `show: false`(PNG 저장 때만 잠깐 표시), 위젯도 대시보드에서는 제목을 그리지 않습니다(템플릿 미리보기 `compact`에서만 표시). 제목을 바꾸는 경로는 두 가지이며 서로 맞춥니다: 머리글 더블클릭(`Actions.RENAME_TAB` → `options.title.text` 갱신), 설정 패널의 제목 입력(입력할 때마다 → `Actions.renameTab`).
 - 패널 머리글 버튼(`onRenderTabSet`): ⚙ 설정, ⬇ PNG(차트만), 최대화 — 좁은 패널에서도 제목이 보이도록 버튼을 늘리지 않습니다.

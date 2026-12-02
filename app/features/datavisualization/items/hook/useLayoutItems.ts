@@ -1,13 +1,14 @@
 import { Actions, Model, type IJsonModel } from "flexlayout-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { type ChartSettings, type ChartType } from "~/engine/types/chart-config.types";
 import { EMPTY_MAPPING, sheetSourceKey, type DataMapping } from "~/engine/types/binding.types";
 import { createChartSettings, createDefaultBind } from "~/engine/resolve";
 import { ITEM_SPECS } from "~/engine/items/specs";
-import type { TableNode } from "~/root";
+import type { TableData, TableNode } from "~/root";
 import { getNextIndexFromLayout } from "../utils/layoutJson";
+import { createDashboardStore, type ChartConfigMap } from "../store/dashboardStore";
 
-export type ChartConfigMap = Record<string, ChartSettings>;
+export type { ChartConfigMap };
 
 export interface DashboardInitial {
   layoutJson: IJsonModel;
@@ -37,27 +38,43 @@ const withDashboardGlobals = (json: IJsonModel): IJsonModel => ({
 });
 
 /**
- * 대시보드 상태: flexlayout Model + 아이템 설정(슬롯) + 매핑(역할 ↔ 실제 시트/컬럼).
- * 세 가지는 서로 동기화되어야 하므로 한 훅에서 관리합니다.
+ * 대시보드 상태: flexlayout Model + 저장소(아이템 설정·매핑·데이터).
+ * 아이템 설정·매핑은 React 상태가 아니라 저장소(dashboardStore)에 두어, 바뀐 항목만 다시 렌더되도록 함.
+ * 이 훅을 쓰는 페이지는 저장소 변경으로 다시 렌더되지 않음 (필요한 부분만 useDashboard 로 구독).
  */
-export function useLayoutItems(initial?: DashboardInitial) {
-  const [chartConfigs, setChartConfigs] = useState<ChartConfigMap>(
-    initial?.chartConfigs ?? {}
+export function useLayoutItems(initial: DashboardInitial | undefined, dataTables: TableData[]) {
+  const [store] = useState(() =>
+    createDashboardStore({
+      chartConfigs: initial?.chartConfigs ?? {},
+      mapping: initial?.mapping ?? EMPTY_MAPPING,
+      dataTables,
+    }),
   );
   const [model, setModel] = useState<Model>(() =>
     Model.fromJson(withDashboardGlobals(initial?.layoutJson ?? EMPTY_MODEL))
   );
-  const [mapping, setMapping] = useState<DataMapping>(initial?.mapping ?? EMPTY_MAPPING);
+
+  // 업로드 데이터가 바뀌면 저장소에도 반영 (모든 항목이 다시 계산되는 것이 맞는 변경)
+  useEffect(() => {
+    store.setState((prev) => (prev.dataTables === dataTables ? prev : { ...prev, dataTables }));
+  }, [store, dataTables]);
+
+  const setChartConfigs = (updater: (prev: ChartConfigMap) => ChartConfigMap) =>
+    store.setState((prev) => {
+      const chartConfigs = updater(prev.chartConfigs);
+      return chartConfigs === prev.chartConfigs ? prev : { ...prev, chartConfigs };
+    });
 
   /** 시트를 직접 참조하는 소스 key. 같은 시트를 쓰는 소스가 이미 있으면 재사용 */
   const ensureSheetSource = (table: TableNode): string => {
+    const { mapping } = store.getState();
     const existing = Object.entries(mapping.sources).find(([, s]) => s.tableId === table.id)?.[0];
     if (existing) return existing;
 
     const key = sheetSourceKey(table.id);
-    setMapping((prev) => ({
+    store.setState((prev) => ({
       ...prev,
-      sources: { ...prev.sources, [key]: { tableId: table.id, columns: {} } },
+      mapping: { ...prev.mapping, sources: { ...prev.mapping.sources, [key]: { tableId: table.id, columns: {} } } },
     }));
     return key;
   };
@@ -81,8 +98,9 @@ export function useLayoutItems(initial?: DashboardInitial) {
     const source = ensureSheetSource(table);
     const settings = createChartSettings(type, source, createDefaultBind(type, table));
     if (settings.options) settings.options.title = { ...settings.options.title, text: name };
-    setModel(Model.fromJson(withDashboardGlobals({ ...json, layout })));
+    // 설정을 먼저 넣어야 새 레이아웃이 그려질 때 항목이 바로 보임
     setChartConfigs((prev) => ({ ...prev, [id]: settings }));
+    setModel(Model.fromJson(withDashboardGlobals({ ...json, layout })));
   };
 
   const removeItem = (id: string) => {
@@ -96,18 +114,9 @@ export function useLayoutItems(initial?: DashboardInitial) {
     });
   };
 
-  const updateItemConfig = <T = any>(id: string, key: string, value: T) => {
-    setChartConfigs((prev) => ({
-      ...prev,
-      [id]: { ...prev[id], [key]: value }
-    }));
-  };
-
+  /** 아이템 설정 일부 병합 (바꾼 항목만 새 객체 → 그 항목만 다시 그려짐) */
   const updateItemConfigBatch = (id: string, nextConfig: Partial<ChartSettings>) => {
-    setChartConfigs((prev) => ({
-      ...prev,
-      [id]: { ...prev[id], ...nextConfig }
-    }));
+    setChartConfigs((prev) => (prev[id] ? { ...prev, [id]: { ...prev[id], ...nextConfig } } : prev));
   };
 
   /** 아이템 설정 통째로 바꾸기 (설정 패널 "취소" 때 연 시점 상태로 되돌림 — 병합하면 새로 생긴 키가 남으므로) */
@@ -115,25 +124,12 @@ export function useLayoutItems(initial?: DashboardInitial) {
     setChartConfigs((prev) => (prev[id] ? { ...prev, [id]: config } : prev));
   };
 
-  const getItemConfig = <T = any>(
-    id: string,
-    key?: string
-  ): T | Record<string, any> | undefined => {
-    const config = chartConfigs[id] as Record<string, any> | undefined;
-    if (!config) return undefined;
-    return key ? (config[key] as T) : config;
-  };
-
   return {
     model,
-    chartConfigs,
-    mapping,
-    setMapping,
+    store,
     addItem,
     removeItem,
-    updateItemConfig,
     updateItemConfigBatch,
     replaceItemConfig,
-    getItemConfig,
   };
 }
