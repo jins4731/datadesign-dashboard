@@ -6,6 +6,8 @@ import { Input } from "~/common/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/common/components/ui/select";
 import { columnRef, isRoleRef } from "~/engine/types/binding.types";
 import { EMPTY_VALUE, type ItemFilter } from "~/engine/utils/filter";
+import { isActiveResultFilter, resultFilterCounts, type ResultFilter } from "~/engine/utils/resultFilter";
+import { aggregateRows } from "~/engine/utils/aggregateRows";
 import type { SectionProps } from "./settingsRegistry";
 
 const MAX_VALUES = 200;
@@ -247,6 +249,84 @@ export function FilterSection({ draft, update, context }: SectionProps) {
         </Select>
       ) : (
         <p className="text-xs text-muted-foreground">연결된 시트가 없습니다.</p>
+      )}
+    </div>
+  );
+}
+
+/** 집계 함수 이름 (안내 문구용) */
+const AGG_NAME: Record<string, string> = { sum: "합계", avg: "평균", min: "최소", max: "최대", count: "개수", distinctCount: "고유 개수" };
+
+/**
+ * 합계로 거르기: 원본 행이 아니라 차트에 그려지는 값(X축 항목·분류별 집계값)으로 항목을 고름.
+ * 예) 카테고리별 매출 합계가 50만 이상인 카테고리만
+ */
+export function ResultFilterSection({ draft, update, context }: SectionProps) {
+  const filter = draft.resultFilter ?? {};
+  const setFilter = (p: Partial<ResultFilter>) => update({ resultFilter: { ...filter, ...p } });
+  const resolved = context.resolved?.ok ? context.resolved : null;
+  const measures = resolved?.config.dataMapping.measures.filter((m) => m.isSelected) ?? [];
+  const group = resolved?.config.dataMapping.dimensions.find((d) => d.isSelected && !d.isSeries);
+  const valueIndex = Math.min(filter.valueIndex ?? 0, Math.max(measures.length - 1, 0));
+  const measure = measures[valueIndex];
+
+  // 지금 데이터로 몇 개 항목이 남는지 (필터 탭의 행 필터가 적용된 뒤의 집계 기준)
+  const counts = useMemo(() => {
+    if (!resolved) return null;
+    const { dimensions, measures: ms } = resolved.config.dataMapping;
+    const rows = aggregateRows(resolved.data, dimensions, ms);
+    return resultFilterCounts(rows, resolved.config, filter);
+  }, [resolved, filter]);
+
+  const num = (raw: string) => {
+    const n = raw === "" ? null : Number(raw);
+    return n !== null && Number.isFinite(n) ? n : null;
+  };
+
+  if (!resolved || !group || !measure) {
+    return <p className="text-xs text-muted-foreground">데이터를 연결하면 쓸 수 있습니다.</p>;
+  }
+
+  const groupLabel = group.label ?? group.field;
+  const valueLabel = `${measure.label ?? measure.field} ${AGG_NAME[measure.agg] ?? ""}`.trim();
+
+  return (
+    <div className="space-y-2.5">
+      <p className="text-xs text-muted-foreground">
+        <span className="font-medium text-foreground">{groupLabel}</span>별 <span className="font-medium text-foreground">{valueLabel}</span>
+        (차트에 그려지는 값)으로 항목을 고릅니다.
+      </p>
+      {measures.length > 1 && (
+        <Select value={String(valueIndex)} onValueChange={(v) => setFilter({ valueIndex: Number(v) })}>
+          <SelectTrigger className="h-8 w-full text-sm" aria-label="기준 값">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {measures.map((m, i) => (
+              <SelectItem key={i} value={String(i)}>
+                기준: {m.label ?? m.field} {AGG_NAME[m.agg] ?? ""}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      <div className="flex items-center gap-2">
+        <Input type="number" inputMode="decimal" className="h-8" placeholder="최소 (제한 없음)" aria-label="합계 최소값"
+          value={filter.min ?? ""} onChange={(e) => setFilter({ min: num(e.target.value) })} />
+        <span className="text-muted-foreground">~</span>
+        <Input type="number" inputMode="decimal" className="h-8" placeholder="최대 (제한 없음)" aria-label="합계 최대값"
+          value={filter.max ?? ""} onChange={(e) => setFilter({ max: num(e.target.value) })} />
+      </div>
+      {counts && (
+        <p className="text-xs text-muted-foreground">
+          {groupLabel} {counts.total}개 중 <span className="font-medium text-foreground">{counts.kept}개</span> 표시
+          {isActiveResultFilter(filter) && (
+            <button type="button" className="ml-2 text-muted-foreground underline-offset-2 hover:underline"
+              onClick={() => update({ resultFilter: undefined })}>
+              지우기
+            </button>
+          )}
+        </p>
       )}
     </div>
   );

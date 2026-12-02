@@ -1,5 +1,6 @@
 import type { DimensionField, MeasureField } from "./aggregation.types";
 import type { ItemFilter } from "../utils/filter";
+import type { ResultFilter } from "../utils/resultFilter";
 import type { ItemBind } from "./binding.types";
 import type { SequentialScheme } from "../charts/chartStyle";
 import type { NumberFormat } from "../utils/format";
@@ -46,6 +47,8 @@ export interface ChartSettings {
   params?: Record<string, number | null>;
   /** 필터 조건 (모두 만족하는 행만 사용). resolveItem 이 적용 */
   filters?: ItemFilter[];
+  /** 합계로 거르기: 집계된 항목 값 범위 (runEngine 이 집계 후 적용) */
+  resultFilter?: ResultFilter;
   /** 제목 등 표현 옵션. ECharts 가 아닌 아이템은 title 만 사용 */
   options?: EChartsOptions;
   /** 막대·라인 표시 방식 (누적, 가로) */
@@ -114,4 +117,5 @@ export interface ResolvedChartConfig {
   options?: EChartsOptions;
   display?: ChartDisplay;
   style?: ItemStyle;
+  resultFilter?: ResultFilter;
 }

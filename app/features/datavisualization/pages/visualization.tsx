@@ -12,6 +12,7 @@ import ItemGroup from '../items/components/common/itemGroup';
 import { loadSavedDashboard, type SavedChartsJson } from "../items/utils/savedDashboard";
 import { ChevronDown, Download, ListFilter, Save, Settings, Trash2 } from 'lucide-react';
 import { isActiveFilter } from "~/engine/utils/filter";
+import { isActiveResultFilter } from "~/engine/utils/resultFilter";
 import { Button } from "~/common/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "~/common/components/ui/dialog";
 import { Input } from "~/common/components/ui/input";
@@ -43,6 +44,10 @@ import { ChartRegistryContext } from "~/features/datavisualization/context/Chart
  * 화면이 그보다 작을 때만 스크롤합니다 (useLayoutItems 의 tabSetMinHeight 150 + 머리글보다 여유 있게)
  */
 const PANEL_MIN_SIZE = 240;
+
+/** 항목에 걸린 필터 수 (행 조건 + 합계로 거르기) — 패널 머리글 필터 표시용 */
+const countFilters = (c: ChartSettings) =>
+  (c.filters ?? []).filter(isActiveFilter).length + (isActiveResultFilter(c.resultFilter) ? 1 : 0);
 
 /** 레이아웃 동작 중 화면 상태만 바뀌는 것 (저장할 내용 변경 아님) */
 const VIEW_ONLY_ACTIONS = new Set<string>([Actions.SELECT_TAB, Actions.SET_ACTIVE_TABSET, Actions.MAXIMIZE_TOGGLE]);
@@ -154,7 +159,7 @@ const Visualization = () => {
   // 문자열(원시값)이라 필터가 생기거나 없어질 때만 페이지가 다시 렌더됨
   const readFilteredKey = () =>
     Object.entries(store.getState().chartConfigs)
-      .map(([id, c]) => [id, (c.filters ?? []).filter(isActiveFilter).length] as const)
+      .map(([id, c]) => [id, countFilters(c)] as const)
       .filter(([, n]) => n > 0)
       .map(([id, n]) => `${id}:${n}`)
       .join(',');
@@ -336,7 +341,7 @@ const Visualization = () => {
 
     const iconButton = "inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
     // 필터가 걸린 항목: 머리글에 표시 (누르면 필터 탭)
-    const activeFilters = (settings?.filters ?? []).filter(isActiveFilter).length;
+    const activeFilters = settings ? countFilters(settings) : 0;
     if (activeFilters > 0) {
       renderValues.buttons.push(
         <button

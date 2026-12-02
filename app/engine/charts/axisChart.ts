@@ -154,15 +154,20 @@ export function buildAxisChart(
     defs = selectedMeasures.map(m => ({ name: m.label ?? m.field, key: m.label ?? m.field, color: m.color }));
   }
 
-  // 막대 정렬·상위 N개 (X축이 날짜면 시간 순서를 지키기 위해 적용하지 않음)
-  if (type === 'bar' && !xDim?.grain && ((display?.sort && display.sort !== 'none') || display?.topN)) {
+  // 막대 정렬·상위 N개, 라인 상위 N개 (X축이 날짜면 시간 순서를 지키기 위해 적용하지 않음)
+  const sortable = type === 'bar' && ((display?.sort && display.sort !== 'none') || display?.topN);
+  const lineTop = type === 'line' && display?.topN;
+  if (!xDim?.grain && (sortable || lineTop)) {
     const isAdditive = (agg?: string) => agg === 'sum' || agg === 'count';
     // 크기 기준: 구분이 있으면 구분 값 합계(누적 막대 전체 높이), 없으면 첫 번째 값
     const sizeKeys = seriesDim ? defs.map((d) => d.key) : defs.slice(0, 1).map((d) => d.key);
-    const foldKeys = seriesDim
-      ? isAdditive(firstMeasure?.agg) ? defs.map((d) => d.key) : []
-      : selectedMeasures.filter((m) => isAdditive(m.agg)).map((m) => m.label ?? m.field);
-    source = sortAndTop(source, dimensionKey, sizeKeys, foldKeys, display);
+    // 라인은 "기타" 점을 만들지 않고 나머지를 뺌 (선 위의 기타 한 점은 의미가 없음)
+    const foldKeys = type === 'line'
+      ? []
+      : seriesDim
+        ? isAdditive(firstMeasure?.agg) ? defs.map((d) => d.key) : []
+        : selectedMeasures.filter((m) => isAdditive(m.agg)).map((m) => m.label ?? m.field);
+    source = sortAndTop(source, dimensionKey, sizeKeys, foldKeys, type === 'line' ? { topN: display?.topN } : display);
   }
 
   const hasOtherRow = source.some((r) => r[dimensionKey] === OTHER_SERIES);
