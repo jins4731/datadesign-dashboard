@@ -26,6 +26,32 @@ export interface ItemFilter {
   label?: string;
 }
 
+const fmtNum = (n: number) => n.toLocaleString("ko-KR");
+
+/** 조건 한 줄 설명 (예: "지역 = 서울, 부산", "매출액 10,000 ~", "날짜 2025-01-01 ~ 2025-03-31") */
+export function describeFilter(f: ItemFilter, column: string): string {
+  if (f.label) return `${column} = ${f.label}`;
+  if (f.kind === "values") {
+    const values = (f.values ?? []).map((v) => (v === EMPTY_VALUE ? "(빈 값)" : v));
+    const shown = values.length > 3 ? `${values.slice(0, 3).join(", ")} 외 ${values.length - 3}개` : values.join(", ");
+    return `${column} ${f.exclude ? "≠" : "="} ${shown}`;
+  }
+  if (f.kind === "range") {
+    return `${column} ${typeof f.min === "number" ? fmtNum(f.min) : ""} ~ ${typeof f.max === "number" ? fmtNum(f.max) : ""}`.trim();
+  }
+  return `${column} ${f.from ?? ""} ~ ${f.to ?? ""}`.trim();
+}
+
+/** "포함" 값 조건에서 이 행들에 하나도 없는 값 (시트마다 표기가 다를 때 — "서울" vs "서울특별시") */
+export function missingValues(f: ItemFilter, column: string, rows: Record<string, unknown>[]): string[] {
+  if (f.kind !== "values" || f.exclude) return [];
+  const present = new Set(rows.map((row) => {
+    const v = row[column];
+    return v === null || v === undefined ? EMPTY_VALUE : String(v);
+  }));
+  return (f.values ?? []).filter((v) => !present.has(v));
+}
+
 /** 저장할 대시보드 필터 (차트 클릭으로 만든 연동 필터는 임시 상태라 제외) */
 export const savedFilters = (filters: ItemFilter[]) => filters.filter((f) => !f.origin);
 

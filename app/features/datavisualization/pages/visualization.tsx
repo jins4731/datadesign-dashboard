@@ -254,6 +254,12 @@ const Visualization = () => {
 
   /** 설정 패널 열기. 어디서 열었는지에 따라 탭·섹션을 고르고, 다른 항목으로 바꾸면 그 항목의 스냅샷을 새로 잡음 */
   const openSettingsImpl = (option: ActiveOption) => {
+    // 0행 경고의 "대시보드 필터 보기": 항목 설정 대신 대시보드 필터 패널
+    if (option.componentType === 'dashboardFilter') {
+      closeSettings();
+      setFilterPanelOpen(true);
+      return;
+    }
     const { tab, section } = targetFromOption(option.componentType);
     if (tab) setSettingsTab(tab);
     if (settingsSnapshot.current?.id !== option.id) {

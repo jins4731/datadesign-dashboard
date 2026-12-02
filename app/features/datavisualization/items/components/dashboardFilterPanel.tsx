@@ -3,7 +3,7 @@ import { Plus, X } from "lucide-react";
 import { Button } from "~/common/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/common/components/ui/select";
 import { columnRef, isRoleRef } from "~/engine/types/binding.types";
-import { FILTER_COLUMN_TYPE, isActiveFilter, type ItemFilter } from "~/engine/utils/filter";
+import { FILTER_COLUMN_TYPE, filterRows, isActiveFilter, missingValues, type ItemFilter } from "~/engine/utils/filter";
 import { useDashboard } from "../store/dashboardStore";
 import { DateRangeEditor, kindFor, RangeEditor, TYPE_LABEL, ValuesEditor } from "./settings/filterSection";
 
@@ -48,6 +48,12 @@ export function DashboardFilterPanel({
     () => Object.values(chartConfigs).map((c) => mapping.sources[c.source]?.tableId),
     [chartConfigs, mapping],
   );
+
+  /** 차트 클릭으로 만든 조건의 원래 항목이 쓰는 시트 (그 항목 자신에는 적용되지 않으므로 경고에서 제외) */
+  const originTable = (f: ItemFilter) => {
+    const origin = f.origin ? chartConfigs[f.origin] : undefined;
+    return origin ? mapping.sources[origin.source]?.tableId : undefined;
+  };
 
   const columnOf = (f: ItemFilter) => {
     if (isRoleRef(f.ref)) return undefined;
@@ -96,6 +102,14 @@ export function DashboardFilterPanel({
           const label = isRoleRef(f.ref) ? "" : f.ref.column;
           const applies = col ? itemTables.filter((t) => t && col.tableIds.includes(t)).length : 0;
           const rows = col ? rowsOf(col.tableIds) : [];
+          // 0행 경고: 이 조건 하나만으로 행이 모두 빠지는 시트 (항목이 쓰는 시트만 — 쓰지 않는 시트는 화면에 영향 없음)
+          const emptySheets =
+            col && isActiveFilter(f)
+              ? dataTables
+                  .filter((dt) => col.tableIds.includes(dt.table.id) && itemTables.includes(dt.table.id) && dt.table.id !== originTable(f))
+                  .filter((dt) => dt.data.length > 0 && filterRows(dt.data as Row[], [{ f, column: col.label }]).length === 0)
+                  .map((dt) => ({ label: dt.table.label, missing: missingValues(f, col.label, dt.data as Row[]) }))
+              : [];
           return (
             <div key={f.id} className="space-y-2 border-t pt-3 first:border-t-0 first:pt-0">
               <div className="flex items-start justify-between gap-2">
@@ -121,6 +135,13 @@ export function DashboardFilterPanel({
                   <X className="h-3.5 w-3.5" />
                 </Button>
               </div>
+              {emptySheets.map((sheet) => (
+                <p key={sheet.label} className="rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
+                  "{sheet.label}" 시트에는 이 조건에 맞는 행이 없어, 그 시트의 항목이 비어 보입니다.
+                  {sheet.missing.length > 0 &&
+                    ` 이 시트에 ${sheet.missing.slice(0, 2).map((v) => `'${v || "(빈 값)"}'`).join(", ")}${sheet.missing.length > 2 ? ` 외 ${sheet.missing.length - 2}개` : ""} 값이 없습니다 (표기가 다를 수 있음).`}
+                </p>
+              ))}
               {f.origin ? (
                 // 차트 클릭으로 고른 값은 여기서 고치지 않음 (차트의 강조 표시와 어긋나지 않도록) — 해제만
                 <div className="flex items-center justify-between gap-2 rounded-md bg-muted/60 px-2.5 py-1.5">
