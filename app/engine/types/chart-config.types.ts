@@ -1,6 +1,7 @@
 import type { DimensionField, FilterRule, MeasureField } from "./aggregation.types";
 import type { ItemBind } from "./binding.types";
 import type { SequentialScheme } from "../charts/chartStyle";
+import type { NumberFormat } from "../utils/format";
 import type { Dataset, Legend, PieSeries, Series, Title, Tooltip, Xaxis, Yaxis } from "./echart-options.types";
 
 /** ECharts 로 그리는 차트 */
@@ -67,6 +68,14 @@ export interface ItemColors {
 
 export interface ItemStyle {
   colors?: ItemColors;
+  /** 범례 위치 (auto = 차트별 기본: 축 차트는 시리즈 2개 이상일 때 위, 파이는 아래) */
+  legend?: 'auto' | 'top' | 'bottom' | 'none';
+  /** 막대·점 위에 값 표시 (막대·라인) */
+  valueLabels?: boolean;
+  /** 숫자 형식 (축·툴팁·라벨·위젯 공통) */
+  number?: NumberFormat;
+  /** Y(값)축 범위. null·없음 = 자동 */
+  yAxis?: { min?: number | null; max?: number | null };
 }
 
 export interface ChartDisplay {

@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import { computeKpi } from "~/engine/widgets";
-import { formatCompact, formatNumber, formatPercent, PREVIOUS_PERIOD_LABEL } from "../../utils/format";
+import { formatPercent, PREVIOUS_PERIOD_LABEL } from "../../utils/format";
+import { numberFormatters } from "~/engine/utils/format";
 import { WidgetFrame, type ItemProps } from "./widgetFrame";
 
 /**
@@ -50,6 +51,7 @@ function Sparkline({ values, compact, fill, color }: { values: number[]; compact
 const KpiItem = (props: ItemProps) => {
   const { resolved, compact, settings } = props;
   const color = settings.style?.colors?.single;
+  const fmt = numberFormatters(settings.style?.number);
   const kpi = useMemo(() => (resolved.ok ? computeKpi(resolved.data, resolved.config) : null), [resolved]);
 
   return (
@@ -58,7 +60,7 @@ const KpiItem = (props: ItemProps) => {
         <div className={`flex h-full flex-col overflow-hidden ${compact ? "gap-0.5" : "gap-2"} ${kpi.trend ? "" : "justify-center"}`}>
           <div>
             <div className={`font-bold tabular-nums tracking-tight ${compact ? "text-base" : "text-3xl"}`}>
-              {compact ? formatCompact(kpi.value) : formatNumber(kpi.value)}
+              {compact ? fmt.short(kpi.value) : fmt.detail(kpi.value)}
             </div>
             {!compact && <div className="text-xs text-muted-foreground">{kpi.label} · 전체 기간</div>}
           </div>

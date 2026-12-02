@@ -4,7 +4,7 @@ import type { AggregatedRow, DimensionField } from "../types/aggregation.types";
 import type { EChartsOptions, ResolvedChartConfig } from "../types/chart-config.types";
 import type { Series } from "../types/echart-options.types";
 import { formatBucket } from "../utils/dateGrain";
-import { formatCompact, formatNumber } from "../utils/format";
+import { numberFormatters } from "../utils/format";
 
 /** 칸 안에 값을 적는 최대 칸 수 (넘으면 색과 툴팁으로만) */
 const MAX_LABELED_CELLS = 48;
@@ -59,6 +59,7 @@ export function buildHeatmapChart(aggregated: AggregatedRow[], config: ResolvedC
   const min = Math.min(0, ...values);
   const max = Math.max(...values, 1);
   const showLabels = x.keys.length * y.keys.length <= MAX_LABELED_CELLS;
+  const fmt = numberFormatters(config.style?.number);
   const ramp = sequentialColors(config.style?.colors?.scheme, config.style?.colors?.schemeColor);
 
   const categoryAxis = (labels: string[]) => ({
@@ -84,7 +85,7 @@ export function buildHeatmapChart(aggregated: AggregatedRow[], config: ResolvedC
         // 칸의 실제 색 밝기로 글자색 결정 (밝은 색 계열을 골라도 읽히도록)
         label: { color: prefersWhiteText(colorAt(ramp, (v - min) / (max - min || 1))) ? '#ffffff' : CHART_INK.label },
       })),
-      label: { show: showLabels, fontSize: 11, formatter: (p: { value: [number, number, number] }) => formatCompact(p.value[2]) },
+      label: { show: showLabels, fontSize: 11, formatter: (p: { value: [number, number, number] }) => fmt.short(p.value[2]) },
       itemStyle: { borderColor: CHART_INK.surface, borderWidth: 2, borderRadius: 3 },
       emphasis: { itemStyle: { borderColor: CHART_INK.label, borderWidth: 1 } },
     },
@@ -110,7 +111,8 @@ export function buildHeatmapChart(aggregated: AggregatedRow[], config: ResolvedC
       bottom: 4,
       itemWidth: 10,
       itemHeight: 120,
-      text: [formatCompact(max), formatCompact(min)],
+      text: [fmt.short(max), fmt.short(min)],
+      formatter: (v: number) => fmt.detail(v),
       textGap: 6,
       textStyle: { color: CHART_INK.axisLabel, fontSize: 11 },
       inRange: { color: ramp },
@@ -120,7 +122,7 @@ export function buildHeatmapChart(aggregated: AggregatedRow[], config: ResolvedC
       trigger: 'item',
       formatter: (p: { value: [number, number, number]; marker: string }) => {
         const [i, j, v] = p.value;
-        return `${escapeHtml(x.labels[i] ?? '')} · ${escapeHtml(y.labels[j] ?? '')}<br/>${p.marker}${formatNumber(v)}`;
+        return `${escapeHtml(x.labels[i] ?? '')} · ${escapeHtml(y.labels[j] ?? '')}<br/>${p.marker}${fmt.detail(v)}`;
       },
     }),
     legend: { show: false },

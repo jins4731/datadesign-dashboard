@@ -3,7 +3,7 @@ import { CHART_FONT, CHART_INK, chartTooltip, EMPTY_CELL, escapeHtml, sequential
 import type { AggregatedRow } from "../types/aggregation.types";
 import type { EChartsOptions, ResolvedChartConfig } from "../types/chart-config.types";
 import type { Series } from "../types/echart-options.types";
-import { formatCompact, formatNumber } from "../utils/format";
+import { numberFormatters } from "../utils/format";
 import { SIDO_NAMES } from "../utils/regionName";
 
 /** echarts.registerMap 에 쓰는 이름 (ChartItem 이 처음 그릴 때 등록) */
@@ -47,6 +47,7 @@ export function buildMapChart(aggregated: AggregatedRow[], config: ResolvedChart
     else unmatched.push(name);
   }
 
+  const fmt = numberFormatters(config.style?.number);
   const values = matched.map((d) => d.value);
   const min = Math.min(0, ...values);
   const max = Math.max(...values, 1);
@@ -114,10 +115,10 @@ export function buildMapChart(aggregated: AggregatedRow[], config: ResolvedChart
       bottom: 20,
       itemWidth: 10,
       itemHeight: 120,
-      text: [formatCompact(max), formatCompact(min)],
+      text: [fmt.short(max), fmt.short(min)],
       textGap: 6,
       // 범례에 마우스를 올렸을 때 표시되는 값
-      formatter: (v: number) => formatNumber(v),
+      formatter: (v: number) => fmt.detail(v),
       textStyle: { color: CHART_INK.axisLabel, fontSize: 11 },
       inRange: { color: sequentialColors(config.style?.colors?.scheme, config.style?.colors?.schemeColor) },
     },
@@ -125,7 +126,7 @@ export function buildMapChart(aggregated: AggregatedRow[], config: ResolvedChart
       trigger: 'item',
       formatter: (p: { name: string; value: number; marker: string }) =>
         Number.isFinite(p.value)
-          ? `${escapeHtml(p.name)}<br/>${p.marker}${formatNumber(p.value)}`
+          ? `${escapeHtml(p.name)}<br/>${p.marker}${fmt.detail(p.value)}`
           : `${escapeHtml(p.name)}<br/>데이터 없음`,
     }),
     legend: { show: false },

@@ -7,6 +7,8 @@ import { CHART_OPTION_SUPPORT } from "~/engine/default/echart-options.defaults";
 import { DISPLAY_OPTIONS, type DisplayContext } from "~/engine/items/displayOptions";
 import { ITEM_SPECS } from "~/engine/items/specs";
 import { getColorTarget, MAX_COLOR_CATEGORIES } from "~/engine/style/colors";
+import { numberFormatters, type NumberFormat } from "~/engine/utils/format";
+import { Switch } from "~/common/components/ui/switch";
 import type { ItemColors } from "~/engine/types/chart-config.types";
 import { DisplayOptionsEditor } from "../common/displayOptionsEditor";
 import SlotEditor from "../common/slotEditor";
@@ -104,20 +106,155 @@ function DisplaySection({ draft, update, context }: SectionProps) {
   );
 }
 
-/** 축: Y축 이름 (차트 위쪽에 가로로 표시. 가로 막대에서는 표시하지 않음) */
+/** 숫자 입력 (비우면 null = 자동) */
+function NumberInput({ id, value, placeholder, onChange }: { id: string; value: number | null | undefined; placeholder: string; onChange: (v: number | null) => void }) {
+  return (
+    <Input
+      id={id}
+      type="number"
+      inputMode="decimal"
+      className="h-8 w-28"
+      placeholder={placeholder}
+      value={value ?? ""}
+      onChange={(e) => {
+        const raw = e.target.value;
+        const n = raw === "" ? null : Number(raw);
+        onChange(n !== null && Number.isFinite(n) ? n : null);
+      }}
+    />
+  );
+}
+
+/** 축: Y축 이름(차트 위쪽에 가로로 표시, 가로 막대에서는 숨김)과 값 범위 */
 function AxisSection({ draft, update }: SectionProps) {
   const yAxis = draft.options?.yAxis;
   if (!draft.options || !yAxis) return null;
+  const range = draft.style?.yAxis;
+  const setRange = (patch: { min?: number | null; max?: number | null }) =>
+    update({ style: { ...draft.style, yAxis: { ...range, ...patch } } });
   return (
-    <FieldRow label="Y축 이름" htmlFor="y-axis-name" help="단위 등 (예: 매출액(원))">
-      <Input
-        id="y-axis-name"
-        className="h-8 w-40"
-        placeholder="없음"
-        value={yAxis.name ?? ""}
-        onChange={(e) => update({ options: { ...draft.options!, yAxis: { ...yAxis, name: e.target.value } } })}
+    <div>
+      <FieldRow label="Y축 이름" htmlFor="y-axis-name" help="단위 등 (예: 매출액(원))">
+        <Input
+          id="y-axis-name"
+          className="h-8 w-40"
+          placeholder="없음"
+          value={yAxis.name ?? ""}
+          onChange={(e) => update({ options: { ...draft.options!, yAxis: { ...yAxis, name: e.target.value } } })}
+        />
+      </FieldRow>
+      <FieldRow label="최소값" htmlFor="y-axis-min" help="비우면 자동">
+        <NumberInput id="y-axis-min" value={range?.min} placeholder="자동" onChange={(min) => setRange({ min })} />
+      </FieldRow>
+      <FieldRow label="최대값" htmlFor="y-axis-max" help="비우면 자동">
+        <NumberInput id="y-axis-max" value={range?.max} placeholder="자동" onChange={(max) => setRange({ max })} />
+      </FieldRow>
+    </div>
+  );
+}
+
+/** 여러 개 중 하나 고르기 (작은 세그먼트 버튼) */
+function Segmented<T extends string>({ label, value, choices, onChange }: { label: string; value: T; choices: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg bg-muted p-0.5">
+      {choices.map((c) => (
+        <button
+          key={c.value}
+          type="button"
+          role="radio"
+          aria-checked={value === c.value}
+          onClick={() => onChange(c.value)}
+          className={`rounded-md px-2.5 py-1 text-xs transition ${
+            value === c.value ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {c.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** 범례 위치 */
+function LegendSection({ draft, update }: SectionProps) {
+  const value = draft.style?.legend ?? "auto";
+  return (
+    <FieldRow label="위치" help={draft.type === "pie" ? "자동: 아래" : "자동: 시리즈가 2개 이상일 때 위"}>
+      <Segmented
+        label="범례 위치"
+        value={value}
+        choices={[
+          { value: "auto", label: "자동" },
+          { value: "top", label: "위" },
+          { value: "bottom", label: "아래" },
+          { value: "none", label: "숨김" },
+        ]}
+        onChange={(legend) => update({ style: { ...draft.style, legend } })}
       />
     </FieldRow>
+  );
+}
+
+/** 값 라벨: 막대·점 위에 값 */
+function ValueLabelsSection({ draft, update }: SectionProps) {
+  return (
+    <FieldRow label="값 표시" htmlFor="value-labels" help="막대·점마다 값을 적음 (숫자 형식을 따름)">
+      <Switch
+        id="value-labels"
+        checked={Boolean(draft.style?.valueLabels)}
+        onCheckedChange={(valueLabels) => update({ style: { ...draft.style, valueLabels } })}
+      />
+    </FieldRow>
+  );
+}
+
+/** 숫자 형식: 축·툴팁·라벨·위젯 공통 (미리보기 포함) */
+function NumberSection({ draft, update }: SectionProps) {
+  const number = draft.style?.number ?? {};
+  const setNumber = (patch: Partial<NumberFormat>) => update({ style: { ...draft.style, number: { ...number, ...patch } } });
+  const { detail, short } = numberFormatters(number);
+  const sample = 1234567.891;
+  return (
+    <div>
+      <FieldRow label="표시 방식" help="자동: 축·라벨은 만·억, 툴팁·표는 전체 숫자">
+        <Segmented
+          label="숫자 표시 방식"
+          value={number.style ?? "auto"}
+          choices={[
+            { value: "auto", label: "자동" },
+            { value: "compact", label: "만·억" },
+            { value: "full", label: "1,234" },
+          ]}
+          onChange={(style) => setNumber({ style })}
+        />
+      </FieldRow>
+      <FieldRow label="소수점">
+        <Segmented
+          label="소수점 자릿수"
+          value={number.decimals === null || number.decimals === undefined ? "auto" : String(number.decimals)}
+          choices={[
+            { value: "auto", label: "자동" },
+            { value: "0", label: "0" },
+            { value: "1", label: "1" },
+            { value: "2", label: "2" },
+          ]}
+          onChange={(v) => setNumber({ decimals: v === "auto" ? null : Number(v) })}
+        />
+      </FieldRow>
+      <FieldRow label="단위" htmlFor="number-suffix" help="숫자 뒤에 붙음 (예: 원, %, 건)">
+        <Input
+          id="number-suffix"
+          className="h-8 w-28"
+          placeholder="없음"
+          maxLength={8}
+          value={number.suffix ?? ""}
+          onChange={(e) => setNumber({ suffix: e.target.value })}
+        />
+      </FieldRow>
+      <p className="pt-1 text-xs text-muted-foreground">
+        예시: {detail(sample)} · 좁은 곳 {short(sample)}
+      </p>
+    </div>
   );
 }
 
@@ -264,6 +401,9 @@ function ColorsSection({ draft, update, context }: SectionProps) {
   );
 }
 
+/** 범례가 있는 차트 */
+const LEGEND_TYPES = new Set(["bar", "line", "scatter", "pie", "waterfall"]);
+
 /**
  * 설정 섹션 목록 (탭별로 이 순서대로 표시). 새 설정은 여기에 한 줄 추가.
  * appliesTo 가 false 인 섹션은 그 항목에서 숨김.
@@ -274,6 +414,9 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
   { key: "params", tab: "data", title: "직접 입력 값", appliesTo: (d) => Boolean(ITEM_SPECS[d.type].params?.length), Component: ParamsSection },
   { key: "display", tab: "format", title: "표시", appliesTo: (d) => Boolean(DISPLAY_OPTIONS[d.type]?.length), Component: DisplaySection },
   { key: "axis", tab: "format", title: "축", appliesTo: (d) => CHART_OPTION_SUPPORT[d.type].includes("yAxis") && Boolean(d.options?.yAxis), Component: AxisSection },
+  { key: "legend", tab: "format", title: "범례", appliesTo: (d) => LEGEND_TYPES.has(d.type), Component: LegendSection },
+  { key: "valueLabels", tab: "format", title: "값 라벨", appliesTo: (d) => d.type === "bar" || d.type === "line", Component: ValueLabelsSection },
+  { key: "number", tab: "format", title: "숫자 형식", Component: NumberSection },
   {
     key: "colors",
     tab: "format",

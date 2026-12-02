@@ -3,7 +3,7 @@ import { CHART_FONT, CHART_INK, chartTooltip, withAlpha } from "./chartStyle";
 import type { AggregatedRow } from "../types/aggregation.types";
 import type { EChartsOptions, ResolvedChartConfig } from "../types/chart-config.types";
 import type { Series, Xaxis, Yaxis } from "../types/echart-options.types";
-import { formatCompact } from "../utils/format";
+import { numberFormatters } from "../utils/format";
 
 type AxisChartType = 'bar' | 'line' | 'scatter';
 
@@ -172,6 +172,16 @@ export function buildAxisChart(
   // 가로 막대에서는 값 축이 아래로 가므로 Y축 이름(값 이름)은 표시하지 않음
   const yName = horizontal ? '' : options?.yAxis?.name ?? '';
 
+  // 서식: 숫자 형식, 범례 위치(자동 = 시리즈 2개 이상일 때 위), 값 라벨, 값 축 범위
+  const style = config.style;
+  const fmt = numberFormatters(style?.number);
+  const legendMode = style?.legend ?? 'auto';
+  const showLegend = legendMode === 'none' ? false : legendMode === 'auto' ? multiSeries : true;
+  const legendBottom = legendMode === 'bottom';
+  const valueLabels = Boolean(style?.valueLabels) && (type === 'bar' || type === 'line');
+  const yMin = style?.yAxis?.min;
+  const yMax = style?.yAxis?.max;
+
   const dataset = [{
     dimensions: [dimensionKey, ...defs.map(d => d.key)],
     source,
@@ -214,8 +224,10 @@ export function buildAxisChart(
     triggerEvent: !horizontal,
     axisLine: { show: false },
     axisTick: { show: false },
-    axisLabel: { color: CHART_INK.axisLabel, fontSize: 12, formatter: formatCompact, hideOverlap: true },
+    axisLabel: { color: CHART_INK.axisLabel, fontSize: 12, formatter: (v: number) => fmt.short(v), hideOverlap: true },
     splitLine: { lineStyle: { color: CHART_INK.gridLine, type: 'dashed' } },
+    ...(typeof yMin === 'number' ? { min: yMin } : {}),
+    ...(typeof yMax === 'number' ? { max: yMax } : {}),
   } as const;
 
   const xAxis: Xaxis = { id: 'xAxis-main', ...(horizontal ? valueAxis : categoryAxis) };
@@ -233,6 +245,21 @@ export function buildAxisChart(
       itemStyle: { color },
       emphasis: { focus: 'series' },
       ...(stacked ? { stack: 'total' } : {}),
+      // 값 라벨: 누적 막대는 조각 안쪽(흰 글자), 가로 막대는 오른쪽, 그 외는 위쪽
+      ...(valueLabels
+        ? {
+            label: {
+              show: true,
+              position: type === 'bar' && stacked ? 'inside' : horizontal ? 'right' : 'top',
+              color: type === 'bar' && stacked ? '#ffffff' : CHART_INK.label,
+              fontSize: 11,
+              formatter: (p: { value?: Record<string, unknown> }) => {
+                const v = Number(p.value?.[key]);
+                return Number.isFinite(v) && v !== 0 ? fmt.short(v) : '';
+              },
+            },
+          }
+        : {}),
     };
 
     if (type === 'bar') {
@@ -291,20 +318,23 @@ export function buildAxisChart(
     grid: {
       left: 4,
       right: horizontal ? 24 : 16,
-      top: (yName ? 36 : 16) + (multiSeries ? 24 : 0),
-      bottom: 4,
+      top: (yName ? 36 : 16) + (showLegend && !legendBottom ? 24 : 0) + (valueLabels && !horizontal ? 8 : 0),
+      bottom: showLegend && legendBottom ? 28 : 4,
       containLabel: true,
     },
     xAxis,
     yAxis,
     series,
-    tooltip: chartTooltip({ trigger: 'axis', axisPointer: { type: type === 'bar' ? 'shadow' : 'line' } }),
-    // 범례는 시리즈가 2개 이상일 때만 (하나면 패널 제목이 곧 시리즈 이름)
+    tooltip: chartTooltip({
+      trigger: 'axis',
+      axisPointer: { type: type === 'bar' ? 'shadow' : 'line' },
+      valueFormatter: (v: unknown) => (typeof v === 'number' ? fmt.detail(v) : String(v ?? '')),
+    }),
+    // 범례: 자동이면 시리즈가 2개 이상일 때만 (하나면 패널 제목이 곧 시리즈 이름)
     legend: {
-      show: multiSeries,
+      show: showLegend,
       type: 'scroll',
-      top: 0,
-      right: 0,
+      ...(legendBottom ? { bottom: 0, left: 'center' } : { top: 0, right: 0 }),
       icon: 'roundRect',
       itemWidth: 10,
       itemHeight: 10,
