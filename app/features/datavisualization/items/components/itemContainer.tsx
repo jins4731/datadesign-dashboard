@@ -20,10 +20,11 @@ export const ItemContainer = memo(function ItemContainer({
   const settings = useDashboard((s) => s.chartConfigs[id]);
   const mapping = useDashboard((s) => s.mapping);
   const dataTables = useDashboard((s) => s.dataTables);
+  const dashboardFilters = useDashboard((s) => s.dashboardFilters);
 
   const resolved = useMemo(
-    () => (settings ? resolveItem(settings, mapping, dataTables) : null),
-    [settings, mapping, dataTables],
+    () => (settings ? resolveItem(settings, mapping, dataTables, dashboardFilters) : null),
+    [settings, mapping, dataTables, dashboardFilters],
   );
   if (!settings || !resolved) return null;
 

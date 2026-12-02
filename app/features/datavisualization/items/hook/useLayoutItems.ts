@@ -7,6 +7,7 @@ import { ITEM_SPECS } from "~/engine/items/specs";
 import type { TableData, TableNode } from "~/root";
 import { getNextIndexFromLayout } from "../utils/layoutJson";
 import { createDashboardStore, type ChartConfigMap } from "../store/dashboardStore";
+import type { ItemFilter } from "~/engine/utils/filter";
 
 export type { ChartConfigMap };
 
@@ -14,6 +15,7 @@ export interface DashboardInitial {
   layoutJson: IJsonModel;
   chartConfigs: ChartConfigMap;
   mapping: DataMapping;
+  dashboardFilters?: ItemFilter[];
 }
 
 const EMPTY_MODEL: IJsonModel = {
@@ -48,6 +50,7 @@ export function useLayoutItems(initial: DashboardInitial | undefined, dataTables
       chartConfigs: initial?.chartConfigs ?? {},
       mapping: initial?.mapping ?? EMPTY_MAPPING,
       dataTables,
+      dashboardFilters: initial?.dashboardFilters ?? [],
     }),
   );
   const [model, setModel] = useState<Model>(() =>
@@ -124,9 +127,14 @@ export function useLayoutItems(initial: DashboardInitial | undefined, dataTables
     setChartConfigs((prev) => (prev[id] ? { ...prev, [id]: config } : prev));
   };
 
+  /** 대시보드 전체 필터 바꾸기 (모든 항목이 다시 계산되는 것이 맞는 변경) */
+  const setDashboardFilters = (dashboardFilters: ItemFilter[]) =>
+    store.setState((prev) => ({ ...prev, dashboardFilters }));
+
   return {
     model,
     store,
+    setDashboardFilters,
     addItem,
     removeItem,
     updateItemConfigBatch,

@@ -33,6 +33,7 @@ import { getTemplate } from "~/features/templates/data/templates";
 import { instantiateTemplate } from "~/features/templates/utils/instantiate";
 import type { TemplateSelection } from "~/features/templates/types";
 import { SettingsPanelContainer } from "../items/components/settings/settingsPanelContainer";
+import { DashboardFilterPanel } from "../items/components/dashboardFilterPanel";
 import { ItemContainer } from "../items/components/itemContainer";
 import { DashboardStoreContext } from "../items/store/dashboardStore";
 import { targetFromOption, type SettingsDraft, type SettingsTabKey } from "../items/components/settings/settingsRegistry";
@@ -149,7 +150,7 @@ const Visualization = () => {
 
   // 아이템 설정·매핑은 저장소(store)에 있음 — 이 페이지는 항목 편집 때 다시 렌더되지 않고,
   // 필요한 값만 useDashboard 로 구독하거나(항목 수) 쓸 때 store.getState() 로 읽음
-  const { model, store, addItem, updateItemConfigBatch, replaceItemConfig, removeItem } = useLayoutItems(boot.initial, dataTables);
+  const { model, store, addItem, updateItemConfigBatch, replaceItemConfig, removeItem, setDashboardFilters } = useLayoutItems(boot.initial, dataTables);
   const itemCount = useSyncExternalStore(
     store.subscribe,
     () => Object.keys(store.getState().chartConfigs).length,
@@ -164,6 +165,11 @@ const Visualization = () => {
       .map(([id, n]) => `${id}:${n}`)
       .join(',');
   useSyncExternalStore(store.subscribe, readFilteredKey, readFilteredKey);
+  // 대시보드 필터 중 실제로 무언가를 거르는 조건 수 (상단 [필터] 버튼 표시)
+  const readDashboardFilterCount = () => store.getState().dashboardFilters.filter(isActiveFilter).length;
+  const dashboardFilterCount = useSyncExternalStore(store.subscribe, readDashboardFilterCount, readDashboardFilterCount);
+  // 대시보드 필터 패널 (설정 패널과 같은 자리 — 둘 중 하나만 열림)
+  const [filterPanelOpen, setFilterPanelOpen] = useState(false);
 
   const [tables, setTables] = useState<TableNode[]>(() => {
     const firstMappedTable = Object.values(store.getState().mapping.sources).find((s) => s.tableId)?.tableId;
@@ -186,7 +192,7 @@ const Visualization = () => {
   // (사용자가 직접 접어 둔 상태였다면 그대로 둠)
   const { open: sidebarOpen, setOpen: setSidebarOpen, isMobile } = useSidebar();
   const sidebarWasOpen = useRef<boolean | null>(null);
-  const panelOpen = settingsTarget !== null;
+  const panelOpen = settingsTarget !== null || filterPanelOpen;
   useEffect(() => {
     if (isMobile) return;
     if (panelOpen && sidebarWasOpen.current === null) {
@@ -227,7 +233,7 @@ const Visualization = () => {
     let last = store.getState();
     return store.subscribe(() => {
       const next = store.getState();
-      if (next.chartConfigs !== last.chartConfigs || next.mapping !== last.mapping) markChanged();
+      if (next.chartConfigs !== last.chartConfigs || next.mapping !== last.mapping || next.dashboardFilters !== last.dashboardFilters) markChanged();
       last = next;
     });
   }, [store]);
@@ -246,6 +252,7 @@ const Visualization = () => {
       const current = getItem(option.id);
       settingsSnapshot.current = current ? { id: option.id, config: current } : null;
     }
+    setFilterPanelOpen(false);
     setSettingsTarget({ id: option.id, focus: section ? { key: section, nonce: Date.now() } : undefined });
   };
   // 항목에는 항상 같은 함수를 넘김 (ItemContainer 의 memo 유지). 내용은 최신 구현을 호출
@@ -280,6 +287,12 @@ const Visualization = () => {
       }
     }
     closeSettings();
+  };
+
+  /** 대시보드 필터 패널 열고 닫기. 열면 항목 설정 패널은 닫음 (편집 내용은 이미 반영되어 있으므로 "완료" 처리) */
+  const toggleFilterPanel = () => {
+    if (!filterPanelOpen) closeSettings();
+    setFilterPanelOpen(!filterPanelOpen);
   };
 
   const selectTable = (id: string) => {
@@ -395,7 +408,7 @@ const Visualization = () => {
     }
     submittedVersion.current = changeVersion.current;
     // 저장 시점의 상태를 저장소에서 한 번 읽음 (이 페이지는 항목 편집을 구독하지 않음)
-    const { chartConfigs, mapping } = store.getState();
+    const { chartConfigs, mapping, dashboardFilters } = store.getState();
     saveFetcher.submit(
       {
         intent,
@@ -408,6 +421,7 @@ const Visualization = () => {
           mapping,
           dataTables,
           templateId: boot.templateId,
+          dashboardFilters,
         } satisfies SavedChartsJson),
       },
       { method: 'post' }
@@ -551,6 +565,22 @@ const Visualization = () => {
     <div className="flex min-w-0 flex-1 items-center gap-2">
       <span aria-hidden className="h-5 w-px shrink-0 bg-border" />
       <ItemGroup tables={tables} selectTable={selectTable} addItem={(type) => addItem(type, selectedTable)} />
+      <Button
+        variant={filterPanelOpen || dashboardFilterCount > 0 ? 'secondary' : 'outline'}
+        size="sm"
+        className="h-8 shrink-0 gap-1.5"
+        aria-pressed={filterPanelOpen}
+        title="대시보드 필터: 모든 항목에 같은 조건 적용"
+        onClick={toggleFilterPanel}
+      >
+        <ListFilter className={`h-4 w-4 ${dashboardFilterCount > 0 ? 'text-primary' : ''}`} />
+        필터
+        {dashboardFilterCount > 0 && (
+          <span className="rounded-full bg-primary px-1.5 text-[11px] font-medium leading-4 text-primary-foreground">
+            {dashboardFilterCount}
+          </span>
+        )}
+      </Button>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {saveStatus && (
           <span
@@ -648,6 +678,7 @@ const Visualization = () => {
           onMissing={closeSettings}
         />
       )}
+      {filterPanelOpen && <DashboardFilterPanel onChange={setDashboardFilters} onClose={() => setFilterPanelOpen(false)} />}
 
       {/* 저장하지 않은 변경이 있을 때 다른 화면으로 이동하려 하면 */}
       <Dialog open={blocker.state === 'blocked'} onOpenChange={(open) => { if (!open && !saving) blocker.reset?.(); }}>

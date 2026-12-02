@@ -12,9 +12,9 @@ import type { SectionProps } from "./settingsRegistry";
 
 const MAX_VALUES = 200;
 const DAY_MS = 86_400_000;
-const TYPE_LABEL: Record<string, string> = { string: "텍스트", number: "숫자", date: "날짜" };
+export const TYPE_LABEL: Record<string, string> = { string: "텍스트", number: "숫자", date: "날짜" };
 
-const kindFor = (type: string | undefined): ItemFilter["kind"] =>
+export const kindFor = (type: string | undefined): ItemFilter["kind"] =>
   type === "number" ? "range" : type === "date" ? "dateRange" : "values";
 
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -42,7 +42,7 @@ function Toggle<T extends string>({ label, value, choices, onChange }: { label: 
 }
 
 /** 텍스트 컬럼: 값 고르기 (많을 때 검색) */
-function ValuesEditor({ filter, rows, column, onChange }: { filter: ItemFilter; rows: Record<string, unknown>[]; column: string; onChange: (p: Partial<ItemFilter>) => void }) {
+export function ValuesEditor({ filter, rows, column, onChange }: { filter: ItemFilter; rows: Record<string, unknown>[]; column: string; onChange: (p: Partial<ItemFilter>) => void }) {
   const [query, setQuery] = useState("");
   // 값별 행 수 (많은 순 → 이름 순)
   const options = useMemo(() => {
@@ -103,7 +103,7 @@ function ValuesEditor({ filter, rows, column, onChange }: { filter: ItemFilter; 
 }
 
 /** 숫자 컬럼: 범위 */
-function RangeEditor({ filter, onChange }: { filter: ItemFilter; onChange: (p: Partial<ItemFilter>) => void }) {
+export function RangeEditor({ filter, onChange }: { filter: ItemFilter; onChange: (p: Partial<ItemFilter>) => void }) {
   const num = (raw: string) => {
     const n = raw === "" ? null : Number(raw);
     return n !== null && Number.isFinite(n) ? n : null;
@@ -126,7 +126,7 @@ function RangeEditor({ filter, onChange }: { filter: ItemFilter; onChange: (p: P
 }
 
 /** 날짜 컬럼: 기간 (데이터의 마지막 날짜 기준 빠른 선택 포함) */
-function DateRangeEditor({ filter, rows, column, onChange }: { filter: ItemFilter; rows: Record<string, unknown>[]; column: string; onChange: (p: Partial<ItemFilter>) => void }) {
+export function DateRangeEditor({ filter, rows, column, onChange }: { filter: ItemFilter; rows: Record<string, unknown>[]; column: string; onChange: (p: Partial<ItemFilter>) => void }) {
   const lastDay = useMemo(() => {
     let max = "";
     for (const row of rows) {
@@ -184,6 +184,7 @@ export function FilterSection({ draft, update, context }: SectionProps) {
   const columns = context.table?.children ?? [];
   const rows = context.rows ?? [];
   const usedRows = context.resolved?.ok ? context.resolved.data.length : rows.length;
+  const dashboardCount = context.resolved?.ok ? context.resolved.dashboardFilters : 0;
 
   const columnOf = (f: ItemFilter) =>
     isRoleRef(f.ref) ? context.roles.find((r) => r.key === (f.ref as { role: string }).role)?.column ?? null : f.ref.column;
@@ -200,6 +201,7 @@ export function FilterSection({ draft, update, context }: SectionProps) {
     <div className="space-y-4">
       <p className="text-xs text-muted-foreground">
         전체 {rows.length.toLocaleString("ko-KR")}행 중 <span className="font-medium text-foreground">{usedRows.toLocaleString("ko-KR")}행</span> 사용
+        {dashboardCount > 0 && <span className="block">대시보드 필터 {dashboardCount}개도 함께 적용됩니다.</span>}
       </p>
 
       {filters.map((f) => {

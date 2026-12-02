@@ -3,7 +3,6 @@ import { TrendingDown, TrendingUp } from "lucide-react";
 import { computeKpi } from "~/engine/widgets";
 import { formatPercent, PREVIOUS_PERIOD_LABEL } from "../../utils/format";
 import { numberFormatters } from "~/engine/utils/format";
-import { isActiveFilter } from "~/engine/utils/filter";
 import { WidgetFrame, type ItemProps } from "./widgetFrame";
 
 /**
@@ -53,8 +52,8 @@ const KpiItem = (props: ItemProps) => {
   const { resolved, compact, settings } = props;
   const color = settings.style?.colors?.single;
   const fmt = numberFormatters(settings.style?.number);
-  // 필터가 걸려 있으면 "전체 기간" 대신 "필터 적용"
-  const filtered = (settings.filters ?? []).some(isActiveFilter);
+  // 필터(항목·대시보드)가 실제로 행을 거르면 "전체 기간" 대신 "필터 적용"
+  const filtered = resolved.ok && resolved.filtered;
   const kpi = useMemo(() => (resolved.ok ? computeKpi(resolved.data, resolved.config) : null), [resolved]);
 
   return (

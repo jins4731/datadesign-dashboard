@@ -10,6 +10,7 @@ import type { DimensionField, MeasureField } from "~/engine/types/aggregation.ty
 import { columnRef, sheetSourceKey, type DataMapping, type ItemBind } from "~/engine/types/binding.types";
 import type { ChartType, EChartsOptions } from "~/engine/types/chart-config.types";
 import type { TableData } from "~/root";
+import type { ItemFilter } from "~/engine/utils/filter";
 import type { ChartConfigMap, DashboardInitial } from "../hook/useLayoutItems";
 
 /** dashboards.charts_json 저장 형태 (v2: 슬롯 + 매핑) */
@@ -19,6 +20,8 @@ export interface SavedChartsJson {
   mapping: DataMapping;
   dataTables: TableData[];
   templateId?: string;
+  /** 대시보드 전체 필터 (없으면 필터 없음) */
+  dashboardFilters?: ItemFilter[];
 }
 
 /** v1: 아이템마다 실제 컬럼 목록(dataMapping)을 갖던 형태 */
@@ -123,6 +126,7 @@ export function loadSavedDashboard(layoutJson: unknown, chartsJson: unknown) {
     layoutJson: layoutJson as IJsonModel,
     chartConfigs,
     mapping: saved.mapping,
+    dashboardFilters: saved.dashboardFilters ?? [],
   };
   return { initial, dataTables: saved.dataTables, templateId: saved.templateId };
 }
