@@ -171,11 +171,14 @@ const Visualization = () => {
   // 대시보드 필터 패널 (설정 패널과 같은 자리 — 둘 중 하나만 열림)
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
 
-  const [tables, setTables] = useState<TableNode[]>(() => {
-    const firstMappedTable = Object.values(store.getState().mapping.sources).find((s) => s.tableId)?.tableId;
-    const selectedId = firstMappedTable ?? dataTables[0]?.table.id;
+  // 새 항목에 쓸 시트: 고른 id 만 상태로 두고 목록은 데이터에서 만듦 (사이드바에서 시트를 지우면 바로 빠지도록)
+  const [pickedTableId, setPickedTableId] = useState<string | null | undefined>(
+    () => Object.values(store.getState().mapping.sources).find((s) => s.tableId)?.tableId,
+  );
+  const tables = useMemo<TableNode[]>(() => {
+    const selectedId = dataTables.some((dt) => dt.table.id === pickedTableId) ? pickedTableId : dataTables[0]?.table.id;
     return dataTables.map((dt) => ({ ...dt.table, isSelected: dt.table.id === selectedId }));
-  });
+  }, [dataTables, pickedTableId]);
   // 항목 설정 패널 (오른쪽). 편집은 즉시 반영, 취소하면 연 시점 상태(스냅샷)로 되돌림
   const [settingsTarget, setSettingsTarget] = useState<{ id: string; focus?: { key: string; nonce: number } } | null>(null);
   const [settingsTab, setSettingsTab] = useState<SettingsTabKey>('data');
@@ -296,7 +299,7 @@ const Visualization = () => {
   };
 
   const selectTable = (id: string) => {
-    setTables((prev) => prev.map((t) => ({ ...t, isSelected: t.id === id })));
+    setPickedTableId(id);
   };
 
   // 각 패널은 ItemContainer 가 자기 설정만 구독해 그림 (다른 항목이 바뀌어도 다시 그리지 않음)
