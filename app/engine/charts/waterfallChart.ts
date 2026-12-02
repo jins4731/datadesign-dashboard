@@ -3,7 +3,7 @@ import { CHART_FONT, CHART_INK, chartTooltip, escapeHtml } from "./chartStyle";
 import type { AggregatedRow } from "../types/aggregation.types";
 import type { EChartsOptions, ResolvedChartConfig } from "../types/chart-config.types";
 import type { Series } from "../types/echart-options.types";
-import { formatCompact, formatNumber } from "../utils/format";
+import { numberFormatters, type NumberFormatter } from "../utils/format";
 
 /**
  * 증감은 극성(+/−)이라 두 색으로 구분합니다. 초록·빨강은 상태(좋음·나쁨) 색으로 남겨 두고,
@@ -67,7 +67,7 @@ export function toWaterfallSteps(
   return steps;
 }
 
-const signed = (v: number) => (v > 0 ? `+${formatCompact(v)}` : v < 0 ? `−${formatCompact(-v)}` : '0');
+const signed = (v: number, short: NumberFormatter) => (v > 0 ? `+${short(v)}` : v < 0 ? `−${short(-v)}` : '0');
 
 /**
  * 워터폴: 시작값에서 증가·감소 요인을 차례로 더해 최종값에 이르는 과정을 보여줍니다.
@@ -101,6 +101,12 @@ export function buildWaterfallChart(aggregated: AggregatedRow[], config: Resolve
   const yName = options?.yAxis?.name ?? '';
   const showLabels = steps.length <= MAX_LABELED;
   const colors = { ...WATERFALL_COLORS, ...config.style?.colors?.waterfall };
+  const fmt = numberFormatters(config.style?.number);
+  const legendMode = config.style?.legend ?? 'auto';
+  const showLegend = legendMode === 'none' ? false : legendMode === 'auto' ? new Set(steps.map((s) => s.kind)).size > 1 : true;
+  const legendBottom = legendMode === 'bottom';
+  const yMin = config.style?.yAxis?.min;
+  const yMax = config.style?.yAxis?.max;
 
   // 종류별로 시리즈를 나눠 범례·색을 구분 (같은 x 위치에 하나씩만 값이 있음)
   const kinds = (['increase', 'decrease', 'total'] as const).filter((k) => steps.some((s) => s.kind === k));
@@ -131,7 +137,7 @@ export function buildWaterfallChart(aggregated: AggregatedRow[], config: Resolve
             ? [{
                 type: 'text',
                 style: {
-                  text: kind === 'total' ? formatCompact(delta) : signed(delta),
+                  text: kind === 'total' ? fmt.short(delta) : signed(delta, fmt.short),
                   x,
                   // 감소 막대는 아래쪽, 그 외는 위쪽에 값
                   y: kind === 'decrease' ? Math.max(yLow, yHigh) + 4 : Math.min(yLow, yHigh) - 4,
@@ -173,7 +179,13 @@ export function buildWaterfallChart(aggregated: AggregatedRow[], config: Resolve
     textStyle: { fontFamily: CHART_FONT },
     animationDuration: 400,
     title,
-    grid: { left: 4, right: 16, top: (yName ? 36 : 16) + (kinds.length > 1 ? 24 : 0), bottom: 4, containLabel: true },
+    grid: {
+      left: 4,
+      right: 16,
+      top: (yName ? 36 : 16) + (showLegend && !legendBottom ? 24 : 0),
+      bottom: showLegend && legendBottom ? 28 : 4,
+      containLabel: true,
+    },
     xAxis: {
       id: 'xAxis-main',
       type: 'category',
@@ -196,7 +208,9 @@ export function buildWaterfallChart(aggregated: AggregatedRow[], config: Resolve
       triggerEvent: true,
       axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: { color: CHART_INK.axisLabel, fontSize: 12, formatter: formatCompact },
+      axisLabel: { color: CHART_INK.axisLabel, fontSize: 12, formatter: (v: number) => fmt.short(v) },
+      ...(typeof yMin === 'number' ? { min: yMin } : {}),
+      ...(typeof yMax === 'number' ? { max: yMax } : {}),
       splitLine: { lineStyle: { color: CHART_INK.gridLine, type: 'dashed' } },
     },
     series: [...barSeries, connectors],
@@ -207,16 +221,15 @@ export function buildWaterfallChart(aggregated: AggregatedRow[], config: Resolve
         const step = steps[index];
         if (!step) return '';
         const head = `${p.marker}<b>${escapeHtml(step.name)}</b>`;
-        if (step.kind === 'total') return `${head}<br/>${formatNumber(delta)}`;
-        return `${head}<br/>${p.seriesName} ${delta >= 0 ? '+' : '−'}${formatNumber(Math.abs(delta))}<br/>누적 ${formatNumber(running)}`;
+        if (step.kind === 'total') return `${head}<br/>${fmt.detail(delta)}`;
+        return `${head}<br/>${p.seriesName} ${delta >= 0 ? '+' : '−'}${fmt.detail(Math.abs(delta))}<br/>누적 ${fmt.detail(running)}`;
       },
     }),
     // 증가·감소·합계 중 2가지 이상일 때 범례 (막대 위 +/− 값과 함께 색만으로 구분하지 않음)
     legend: {
-      show: kinds.length > 1,
+      show: showLegend,
       data: kinds.map((k) => KIND_LABEL[k]),
-      top: 0,
-      right: 0,
+      ...(legendBottom ? { bottom: 0, left: 'center' } : { top: 0, right: 0 }),
       icon: 'roundRect',
       itemWidth: 10,
       itemHeight: 10,

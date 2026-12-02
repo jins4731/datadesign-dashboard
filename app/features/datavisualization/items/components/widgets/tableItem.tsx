@@ -1,13 +1,14 @@
 import { useMemo } from "react";
 import { computeTable } from "~/engine/widgets";
-import { formatCompact, formatNumber } from "../../utils/format";
+import { numberFormatters } from "~/engine/utils/format";
 import { WidgetFrame, type ItemProps } from "./widgetFrame";
 
 /** 요약 표: 행 기준으로 묶어 값을 집계하고 맨 아래 합계 행을 표시 */
 const TableItem = (props: ItemProps) => {
   const { resolved, compact } = props;
   const table = useMemo(() => (resolved.ok ? computeTable(resolved.data, resolved.config) : null), [resolved]);
-  const fmt = compact ? formatCompact : formatNumber;
+  const formatters = numberFormatters(props.settings.style?.number);
+  const fmt = compact ? formatters.short : formatters.detail;
   const cell = compact ? "px-1 py-0.5" : "px-3 py-1.5";
 
   return (

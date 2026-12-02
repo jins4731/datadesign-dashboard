@@ -4,7 +4,7 @@ import type { AggregatedRow } from "../types/aggregation.types";
 import type { EChartsOptions, ResolvedChartConfig } from "../types/chart-config.types";
 import type { Series } from "../types/echart-options.types";
 import { formatBucket } from "../utils/dateGrain";
-import { formatCompact, formatNumber } from "../utils/format";
+import { numberFormatters } from "../utils/format";
 
 const DAY_MS = 86_400_000;
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -52,6 +52,7 @@ export function buildCalendarChart(aggregated: AggregatedRow[], config: Resolved
     return { title, legend: { show: false }, series: [] };
   }
 
+  const fmt = numberFormatters(config.style?.number);
   const inRange = points.filter(([day]) => day >= range[0] && day <= range[1]);
   const values = inRange.map(([, v]) => v);
   const min = Math.min(0, ...values);
@@ -96,7 +97,8 @@ export function buildCalendarChart(aggregated: AggregatedRow[], config: Resolved
       bottom: 4,
       itemWidth: 10,
       itemHeight: 120,
-      text: [formatCompact(max), formatCompact(min)],
+      text: [fmt.short(max), fmt.short(min)],
+      formatter: (v: number) => fmt.detail(v),
       textGap: 6,
       textStyle: { color: CHART_INK.axisLabel, fontSize: 11 },
       inRange: { color: sequentialColors(config.style?.colors?.scheme, config.style?.colors?.schemeColor) },
@@ -106,7 +108,7 @@ export function buildCalendarChart(aggregated: AggregatedRow[], config: Resolved
       formatter: (p: { value: [string, number]; marker: string }) => {
         const [day, value] = p.value;
         const weekday = WEEKDAYS[new Date(toMs(day)).getUTCDay()];
-        return `${formatBucket(day, 'day')} (${weekday})<br/>${p.marker}${formatNumber(value)}`;
+        return `${formatBucket(day, 'day')} (${weekday})<br/>${p.marker}${fmt.detail(value)}`;
       },
     }),
     legend: { show: false },

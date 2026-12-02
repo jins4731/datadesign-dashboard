@@ -3,7 +3,7 @@ import { CHART_FONT, CHART_INK, chartTooltip, escapeHtml, withAlpha } from "./ch
 import type { AggregatedRow } from "../types/aggregation.types";
 import type { EChartsOptions, ResolvedChartConfig } from "../types/chart-config.types";
 import type { Series } from "../types/echart-options.types";
-import { formatNumber } from "../utils/format";
+import { numberFormatters } from "../utils/format";
 
 /** 퍼널 한 단계: 값과 첫 단계·직전 단계 대비 비율(%) */
 export interface FunnelStage {
@@ -55,6 +55,7 @@ export function buildFunnelChart(aggregated: AggregatedRow[], config: ResolvedCh
     return { title, legend: { show: false }, series: [] };
   }
 
+  const fmt = numberFormatters(config.style?.number);
   const stages = toFunnelStages(aggregated, dimension.label ?? dimension.field, measure.label ?? measure.field);
   const byName = new Map(stages.map((s) => [s.name, s]));
   const base = config.style?.colors?.single ?? DEFAULT_COLORS[0];
@@ -81,7 +82,7 @@ export function buildFunnelChart(aggregated: AggregatedRow[], config: ResolvedCh
       formatter: (p: { name: string }) => {
         const s = byName.get(p.name);
         if (!s) return p.name;
-        return `{name|${s.name}}\n${formatNumber(s.value)}  {pct|${formatPct(s.ofFirst)}}`;
+        return `{name|${s.name}}\n${fmt.detail(s.value)}  {pct|${formatPct(s.ofFirst)}}`;
       },
       rich: {
         name: { fontWeight: 'bold', color: CHART_INK.label, fontSize: 12 },
@@ -109,7 +110,7 @@ export function buildFunnelChart(aggregated: AggregatedRow[], config: ResolvedCh
         const s = byName.get(p.name);
         if (!s) return p.name;
         const lines = [
-          `${p.marker}<b>${escapeHtml(s.name)}</b>  ${formatNumber(s.value)}`,
+          `${p.marker}<b>${escapeHtml(s.name)}</b>  ${fmt.detail(s.value)}`,
           `첫 단계 대비 ${formatPct(s.ofFirst)}`,
         ];
         if (s.ofPrev !== null) lines.push(`직전 단계 대비 ${formatPct(s.ofPrev)}`);

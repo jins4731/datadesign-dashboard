@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { computeProgress } from "~/engine/widgets";
-import { formatCompact, formatNumber, formatPercent } from "../../utils/format";
+import { formatPercent } from "../../utils/format";
+import { numberFormatters } from "~/engine/utils/format";
 import { WidgetFrame, type ItemProps } from "./widgetFrame";
 
 /** 목표 진행: 실적 / 목표값 막대 */
@@ -12,7 +13,8 @@ const ProgressItem = (props: ItemProps) => {
     () => (resolved.ok ? computeProgress(resolved.data, resolved.config, settings.params?.target) : null),
     [resolved, settings.params?.target],
   );
-  const fmt = compact ? formatCompact : formatNumber;
+  const formatters = numberFormatters(settings.style?.number);
+  const fmt = compact ? formatters.short : formatters.detail;
 
   return (
     <WidgetFrame {...props}>
@@ -56,8 +58,8 @@ const ProgressItem = (props: ItemProps) => {
               {!compact && (
                 <div className="text-xs text-muted-foreground">
                   {progress.ratio >= 1
-                    ? `목표 달성 (초과 ${formatNumber((progress.actual ?? 0) - (progress.target ?? 0))})`
-                    : `목표까지 ${formatNumber((progress.target ?? 0) - (progress.actual ?? 0))}`}
+                    ? `목표 달성 (초과 ${formatters.detail((progress.actual ?? 0) - (progress.target ?? 0))})`
+                    : `목표까지 ${formatters.detail((progress.target ?? 0) - (progress.actual ?? 0))}`}
                 </div>
               )}
             </>

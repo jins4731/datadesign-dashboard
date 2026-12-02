@@ -3,7 +3,7 @@ import { CHART_FONT, CHART_INK, chartTooltip, escapeHtml } from "./chartStyle";
 import type { AggregatedRow } from "../types/aggregation.types";
 import type { EChartsOptions, ResolvedChartConfig } from "../types/chart-config.types";
 import type { Series } from "../types/echart-options.types";
-import { formatCompact, formatNumber } from "../utils/format";
+import { numberFormatters } from "../utils/format";
 
 /** 범주형 팔레트 색 수. 상위 분류가 이보다 많으면 합계 상위 7개 + "기타" */
 const MAX_GROUPS = DEFAULT_COLORS.length;
@@ -102,6 +102,7 @@ export function buildTreemapChart(aggregated: AggregatedRow[], config: ResolvedC
   }
 
   const valueKey = measure.label ?? measure.field;
+  const fmt = numberFormatters(config.style?.number);
   const nodes = toTreeNodes(
     aggregated,
     groupDim.label ?? groupDim.field,
@@ -130,7 +131,7 @@ export function buildTreemapChart(aggregated: AggregatedRow[], config: ResolvedC
       fontSize: 12,
       lineHeight: 16,
       overflow: 'truncate',
-      formatter: (p: { name: string; value: number }) => `{name|${p.name}}\n${formatCompact(p.value)}`,
+      formatter: (p: { name: string; value: number }) => `{name|${p.name}}\n${fmt.short(p.value)}`,
       rich: { name: { fontWeight: 'bold', color: '#ffffff', fontSize: 12 } },
     },
     upperLabel: { show: false },
@@ -146,7 +147,7 @@ export function buildTreemapChart(aggregated: AggregatedRow[], config: ResolvedC
               color: '#ffffff',
               fontSize: 12,
               overflow: 'truncate',
-              formatter: (p: { name: string; value: number }) => `{name|${p.name}}  ${formatCompact(p.value)}`,
+              formatter: (p: { name: string; value: number }) => `{name|${p.name}}  ${fmt.short(p.value)}`,
               rich: { name: { fontWeight: 'bold', color: '#ffffff', fontSize: 12 } },
             },
           }]
@@ -165,7 +166,7 @@ export function buildTreemapChart(aggregated: AggregatedRow[], config: ResolvedC
       trigger: 'item',
       formatter: (p: { treePathInfo?: { name: string }[]; value: number; marker: string }) => {
         const path = (p.treePathInfo ?? []).slice(1).map((n) => escapeHtml(n.name)).join(' › ');
-        return `${path}<br/>${p.marker}${formatNumber(p.value)}  (전체의 ${pctOf(p.value)})`;
+        return `${path}<br/>${p.marker}${fmt.detail(p.value)}  (전체의 ${pctOf(p.value)})`;
       },
     }),
     legend: { show: false },
