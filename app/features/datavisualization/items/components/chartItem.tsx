@@ -4,11 +4,13 @@ import { fitCalendar } from "~/engine/charts/calendarChart";
 import { ensureKoreaMap, isKoreaMapReady } from "~/engine/geo/registerKoreaMap";
 import { runEngine } from "~/engine/runEngine";
 import { isEChartType } from "~/engine/types/chart-config.types";
+import { crossFilterFor } from "~/engine/utils/crossFilter";
+import { highlightSelection } from "~/engine/charts/selection";
 import { useChartRegistry } from "../../hooks/useChartRegistry";
 import { MissingData, type ItemProps } from "./widgets/widgetFrame";
 
 /** ECharts 차트 공통 아이템 (막대·라인·산점도·파이·퍼널·달력). 슬롯 해석(resolveItem)은 대시보드에서 수행해 결과만 받습니다. */
-const ChartItem = ({ id, settings, resolved, openOption }: ItemProps) => {
+const ChartItem = ({ id, settings, resolved, openOption, crossFilter }: ItemProps) => {
   const { register } = useChartRegistry(id);
   const type = settings.type;
 
@@ -44,10 +46,37 @@ const ChartItem = ({ id, settings, resolved, openOption }: ItemProps) => {
     };
   }, [type, mapReady]);
 
-  const fitted = React.useMemo(
-    () => (option && type === "calendar" && size ? fitCalendar(option, size) : option),
-    [option, type, size],
-  );
+  const selected = crossFilter?.selected;
+  const fitted = React.useMemo(() => {
+    const sized = option && type === "calendar" && size ? fitCalendar(option, size) : option;
+    // 이 차트에서 클릭해 다른 차트를 거르고 있으면 고른 값만 진하게
+    return sized && highlightSelection(sized, type, selected);
+  }, [option, type, size, selected]);
+
+  /** 클릭한 값으로 다른 차트 거르기. 걸 수 없으면 false */
+  const selectValue = (click: { name?: string; value?: unknown; treePath?: string[] }) => {
+    if (!crossFilter || !resolved.ok) return false;
+    const filter = crossFilterFor(type, click, resolved, id);
+    if (!filter) return false;
+    crossFilter.toggle(filter);
+    return true;
+  };
+
+  // 데이터가 아닌 곳 클릭. ECharts 인스턴스 이벤트는 처음 한 번만 걸므로 최신 처리 함수는 ref 로
+  const zrClickRef = React.useRef<(chart: any, e: { target?: unknown; offsetX: number; offsetY: number }) => void>(undefined);
+  zrClickRef.current = (chart, e) => {
+    if (e.target) return;
+    // 라인: 점이 작아 맞히기 어려우므로 그림 영역 안이면 가장 가까운 X축 항목을 고른 것으로
+    if (type === "line" && fitted && chart.containPixel("grid", [e.offsetX, e.offsetY])) {
+      const index = chart.convertFromPixel({ xAxisIndex: 0 }, e.offsetX);
+      const dataset = (fitted as any).dataset?.[0];
+      const key = dataset?.dimensions?.[0];
+      const row = typeof index === "number" ? dataset?.source?.[Math.round(index)] : undefined;
+      if (row && key !== undefined && selectValue({ name: String(row[key]) })) return;
+    }
+    // 그 밖의 빈 곳 = 연동 해제
+    crossFilter?.clear();
+  };
 
   if (!resolved.ok || !option || !fitted) {
     return <MissingData id={id} resolved={resolved} openOption={openOption} />;
@@ -59,6 +88,13 @@ const ChartItem = ({ id, settings, resolved, openOption }: ItemProps) => {
   const onEvents = {
     click: (params: any) => {
       const componentType = params.componentType;
+      // 데이터 클릭: 그 값으로 다른 차트 거르기 (차트끼리 연동). 걸 수 없는 차트는 설정 열기
+      if (
+        componentType === "series" &&
+        selectValue({ name: params.name, value: params.value, treePath: params.treePathInfo?.map((n: { name: string }) => n.name) })
+      ) {
+        return;
+      }
       if (!["xAxis", "yAxis", "title", "series"].includes(componentType)) return;
       openOption?.({ id, componentType });
     },
@@ -73,6 +109,7 @@ const ChartItem = ({ id, settings, resolved, openOption }: ItemProps) => {
         replaceMerge={["series", "xAxis", "yAxis", "calendar", "visualMap"]}
         onChartReady={(chart) => {
           register(id, chart);
+          chart.getZr().on("click", (e: { target?: unknown; offsetX: number; offsetY: number }) => zrClickRef.current?.(chart, e));
         }}
       />
     </div>

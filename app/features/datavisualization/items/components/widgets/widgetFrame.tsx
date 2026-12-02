@@ -1,6 +1,7 @@
 import { Unplug } from "lucide-react";
 import { Button } from "~/common/components/ui/button";
 import type { ResolveResult } from "~/engine/resolve";
+import type { ItemFilter } from "~/engine/utils/filter";
 import type { ChartSettings } from "~/engine/types/chart-config.types";
 import type { ActiveOption } from "../../../pages/visualization";
 
@@ -12,6 +13,15 @@ export interface ItemProps {
   openOption?: (option: ActiveOption) => void;
   /** 템플릿 미리보기처럼 작은 칸에 그릴 때 */
   compact?: boolean;
+  /**
+   * 차트끼리 연동 (대시보드에서만). selected = 이 차트에서 고른 값의 표시 이름,
+   * toggle = 클릭한 값으로 거르기(같은 값이면 해제), clear = 해제
+   */
+  crossFilter?: {
+    selected?: string;
+    toggle: (filter: ItemFilter) => void;
+    clear: () => void;
+  };
 }
 
 /** 데이터가 연결되지 않았을 때의 안내 (차트·위젯 공통) */

@@ -17,6 +17,23 @@ export interface ItemFilter {
   max?: number | null;
   from?: string | null;
   to?: string | null;
+  /**
+   * 차트에서 클릭해 만든 대시보드 필터(차트끼리 연동)면 그 항목 id.
+   * 만든 차트 자신에는 적용하지 않고(선택한 값만 강조), 저장하지 않는 임시 상태
+   */
+  origin?: string;
+  /** 차트에서 클릭한 값의 표시 이름 (예: "2025년 1월") — 강조 표시·안내용 */
+  label?: string;
+}
+
+/** 저장할 대시보드 필터 (차트 클릭으로 만든 연동 필터는 임시 상태라 제외) */
+export const savedFilters = (filters: ItemFilter[]) => filters.filter((f) => !f.origin);
+
+/** 저장할 부분이 같은지 (연동 필터만 바뀐 것은 "저장되지 않은 변경"이 아님) */
+export function sameSavedFilters(a: ItemFilter[], b: ItemFilter[]) {
+  const sa = savedFilters(a);
+  const sb = savedFilters(b);
+  return sa.length === sb.length && sa.every((f, i) => f === sb[i]);
 }
 
 /** 빈 값(null·빈 문자열)을 값 목록에서 가리키는 key */

@@ -11,7 +11,7 @@ import "./visualization.css";
 import ItemGroup from '../items/components/common/itemGroup';
 import { loadSavedDashboard, type SavedChartsJson } from "../items/utils/savedDashboard";
 import { ChevronDown, Download, ListFilter, Save, Settings, Trash2 } from 'lucide-react';
-import { isActiveFilter } from "~/engine/utils/filter";
+import { isActiveFilter, savedFilters, sameSavedFilters } from "~/engine/utils/filter";
 import { isActiveResultFilter } from "~/engine/utils/resultFilter";
 import { Button } from "~/common/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "~/common/components/ui/dialog";
@@ -236,7 +236,12 @@ const Visualization = () => {
     let last = store.getState();
     return store.subscribe(() => {
       const next = store.getState();
-      if (next.chartConfigs !== last.chartConfigs || next.mapping !== last.mapping || next.dashboardFilters !== last.dashboardFilters) markChanged();
+      if (
+        next.chartConfigs !== last.chartConfigs ||
+        next.mapping !== last.mapping ||
+        // 차트 클릭으로 만든 연동 필터는 저장하지 않으므로 변경으로 치지 않음
+        !sameSavedFilters(next.dashboardFilters, last.dashboardFilters)
+      ) markChanged();
       last = next;
     });
   }, [store]);
@@ -424,7 +429,7 @@ const Visualization = () => {
           mapping,
           dataTables,
           templateId: boot.templateId,
-          dashboardFilters,
+          dashboardFilters: savedFilters(dashboardFilters),
         } satisfies SavedChartsJson),
       },
       { method: 'post' }

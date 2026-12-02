@@ -50,7 +50,7 @@ export function SettingsPanelContainer({
     return {
       table,
       // 서식 탭이 항목별 색 목록(파이 조각·구분 값 등)을 만들 때 사용
-      resolved: resolveItem(settings, mapping, dataTables, dashboardFilters),
+      resolved: resolveItem(settings, mapping, dataTables, dashboardFilters, itemId),
       rows: dataTable?.data,
       roles: (templateSource?.roles ?? []).map((role) => ({
         key: role.key,
@@ -59,7 +59,7 @@ export function SettingsPanelContainer({
         column: source?.columns[role.key] ?? null,
       })),
     };
-  }, [settings, mapping, dataTables, dashboardFilters, template]);
+  }, [settings, mapping, dataTables, dashboardFilters, template, itemId]);
 
   if (!settings || !context) return null;
   return (
