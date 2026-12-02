@@ -115,6 +115,12 @@ export function useLayoutItems(initial: DashboardInitial | undefined, dataTables
       delete next[id];
       return next;
     });
+    // 지운 차트에서 클릭해 만든 연동 필터도 함께 해제
+    store.setState((prev) =>
+      prev.dashboardFilters.some((f) => f.origin === id)
+        ? { ...prev, dashboardFilters: prev.dashboardFilters.filter((f) => f.origin !== id) }
+        : prev,
+    );
   };
 
   /** 아이템 설정 일부 병합 (바꾼 항목만 새 객체 → 그 항목만 다시 그려짐) */

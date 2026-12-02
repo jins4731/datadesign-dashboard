@@ -59,6 +59,8 @@ export function resolveItem(
   dataTables: TableData[],
   /** 대시보드 전체 필터: 컬럼 이름으로 걸며, 이 시트에 같은 이름·종류의 컬럼이 있을 때만 적용 */
   dashboardFilters?: ItemFilter[],
+  /** 이 항목의 id — 이 항목에서 클릭해 만든 연동 필터는 자기 자신에는 적용하지 않음 */
+  itemId?: string,
 ): ResolveResult {
   const source = mapping.sources[settings.source];
   const dataTable = source?.tableId
@@ -128,7 +130,9 @@ export function resolveItem(
   });
   // 대시보드 필터는 컬럼 이름으로 걸므로, 이 시트에 같은 이름·같은 종류의 컬럼이 있을 때만 적용
   const dashboardApplied = appliedFilters(dashboardFilters, (ref, f) =>
-    !isRoleRef(ref) && columnTypes.get(ref.column) === FILTER_COLUMN_TYPE[f.kind] ? ref.column : null,
+    (!itemId || f.origin !== itemId) && !isRoleRef(ref) && columnTypes.get(ref.column) === FILTER_COLUMN_TYPE[f.kind]
+      ? ref.column
+      : null,
   );
   const applied = [...itemApplied, ...dashboardApplied];
 

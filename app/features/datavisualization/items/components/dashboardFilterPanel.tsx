@@ -86,7 +86,8 @@ export function DashboardFilterPanel({
       <div className="scrollbar-thin min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
         {filters.length === 0 && (
           <p className="text-xs text-muted-foreground">
-            기간·지역처럼 여러 항목에 같이 걸 조건을 추가하세요. 항목마다 따로 거르려면 항목 설정의 [필터] 탭을 쓰세요.
+            기간·지역처럼 여러 항목에 같이 걸 조건을 추가하세요. 차트의 막대·조각을 눌러도 그 값으로 다른 항목이 걸러집니다.
+            항목마다 따로 거르려면 항목 설정의 [필터] 탭을 쓰세요.
           </p>
         )}
 
@@ -103,10 +104,15 @@ export function DashboardFilterPanel({
                     {label}
                     {col && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{TYPE_LABEL[col.type] ?? col.type}</span>}
                   </p>
+                  {f.origin && (
+                    <p className="text-xs text-primary">
+                      "{chartConfigs[f.origin]?.options?.title?.text || "차트"}"에서 선택 · 저장되지 않음 · 바꾸려면 차트를 누르세요
+                    </p>
+                  )}
                   {col && (
                     <p className="text-xs text-muted-foreground">
-                      항목 {itemTables.length}개 중 {applies}개에 적용
-                      {applies < itemTables.length && " (이 컬럼이 없는 시트는 제외)"}
+                      항목 {itemTables.length}개 중 {f.origin ? Math.max(applies - 1, 0) : applies}개에 적용
+                      {f.origin ? " (선택한 차트 자신은 제외)" : applies < itemTables.length && " (이 컬럼이 없는 시트는 제외)"}
                     </p>
                   )}
                 </div>
@@ -115,7 +121,21 @@ export function DashboardFilterPanel({
                   <X className="h-3.5 w-3.5" />
                 </Button>
               </div>
-              {!col ? (
+              {f.origin ? (
+                // 차트 클릭으로 고른 값은 여기서 고치지 않음 (차트의 강조 표시와 어긋나지 않도록) — 해제만
+                <div className="flex items-center justify-between gap-2 rounded-md bg-muted/60 px-2.5 py-1.5">
+                  <span className="min-w-0 truncate text-sm">
+                    <span className="text-muted-foreground">{f.kind === "dateRange" ? "기간" : "값"}:</span> {f.label}
+                    {f.kind === "dateRange" && f.from !== f.to && (
+                      <span className="ml-1 text-xs text-muted-foreground">({f.from} ~ {f.to})</span>
+                    )}
+                  </span>
+                  <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 px-2 text-xs"
+                    onClick={() => onChange(filters.filter((x) => x.id !== f.id))}>
+                    해제
+                  </Button>
+                </div>
+              ) : !col ? (
                 <p className="text-xs text-destructive">이 컬럼이 있는 시트가 없어 조건을 적용하지 않습니다.</p>
               ) : f.kind === "values" ? (
                 <ValuesEditor filter={f} rows={rows} column={col.label} onChange={(p) => patch(f.id, p)} />
