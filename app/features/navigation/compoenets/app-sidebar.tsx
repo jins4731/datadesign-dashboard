@@ -51,10 +51,11 @@ export function AppSidebar({dataTables, deleteNode}: {
   const location = useLocation();
   
   return (
-    <Sidebar className="border-r bg-sidebar">
+    // collapsible="icon": 접으면 아이콘 줄로 남음 (대시보드 설정 패널을 열 때 자동으로 접힘)
+    <Sidebar collapsible="icon" className="border-r bg-sidebar">
       <SidebarContent className="px-2 py-3">
         <SidebarGroup>
-          <div className="mb-3 flex items-center justify-between px-2">
+          <div className="mb-3 flex items-center justify-between px-2 group-data-[collapsible=icon]:hidden">
             <SidebarGroupLabel className="text-xs font-semibold tracking-wide text-muted-foreground">
               Application
             </SidebarGroupLabel>
@@ -86,6 +87,7 @@ export function AppSidebar({dataTables, deleteNode}: {
                     <SidebarMenuButton
                       asChild
                       isActive={active}
+                      tooltip={item.title}
                       className={`
                         flex items-center gap-3 rounded-md px-3 py-2
                         text-sm transition-colors

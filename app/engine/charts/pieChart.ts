@@ -3,6 +3,7 @@ import { CHART_FONT, CHART_INK, chartTooltip } from "./chartStyle";
 import type { AggregatedRow } from "../types/aggregation.types";
 import type { EChartsOptions, ResolvedChartConfig } from "../types/chart-config.types";
 import type { PieSeries } from "../types/echart-options.types";
+import { formatCompact } from "../utils/format";
 
 /**
  * 파이 → 도넛. 조각 사이 2px 흰 간격, 조각마다 이름과 비율을 직접 표시하고(색만으로 구분하지 않도록),
@@ -30,14 +31,18 @@ export function buildPieChart(
 
   const series: PieSeries[] = [{
     type: 'pie',
-    radius: ['42%', '66%'],
+    // 도넛(기본) 또는 파이
+    radius: config.display?.donut === false ? ['0%', '66%'] : ['42%', '66%'],
     center: ['50%', '46%'],
     avoidLabelOverlap: true,
     itemStyle: { borderColor: CHART_INK.surface, borderWidth: 2, borderRadius: 4 },
     label: {
-      show: true,
-      // 비율은 소수 첫째 자리까지 (29.05% → 29.1%)
-      formatter: (p: { name: string; percent?: number }) => `${p.name}\n${(p.percent ?? 0).toFixed(1)}%`,
+      show: config.display?.pieLabel !== 'none',
+      // 이름 + 비율(기본, 소수 첫째 자리: 29.05% → 29.1%) 또는 이름 + 값
+      formatter: (p: { name: string; percent?: number; value?: number }) =>
+        config.display?.pieLabel === 'value'
+          ? `${p.name}\n${formatCompact(Number(p.value ?? 0))}`
+          : `${p.name}\n${(p.percent ?? 0).toFixed(1)}%`,
       color: CHART_INK.label,
       fontSize: 12,
       lineHeight: 16,

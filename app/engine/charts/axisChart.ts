@@ -94,6 +94,35 @@ export function pivotBySeries(
 }
 
 /**
+ * 막대 정렬·상위 N개.
+ * - sizeKeys: 행의 크기 (값들의 합) — 정렬과 상위 N개 선택 기준
+ * - foldKeys: 상위 N개 밖의 행을 "기타" 한 행으로 더할 값 키 (합계·건수처럼 더할 수 있는 값만).
+ *   비어 있으면(평균 등) 나머지 행은 뺌
+ */
+export function sortAndTop(
+  rows: AggregatedRow[],
+  xKey: string,
+  sizeKeys: string[],
+  foldKeys: string[],
+  { sort = 'none', topN }: { sort?: 'none' | 'desc' | 'asc'; topN?: number | null },
+): AggregatedRow[] {
+  const size = (row: AggregatedRow) => sizeKeys.reduce((a, k) => a + (Number(row[k]) || 0), 0);
+  let out = [...rows];
+  if (sort !== 'none') out.sort((a, b) => (sort === 'desc' ? size(b) - size(a) : size(a) - size(b)));
+  const n = topN && topN > 0 ? Math.floor(topN) : null;
+  if (n === null || out.length <= n) return out;
+
+  // 상위 N개는 값 큰 순으로 고름 (정렬이 "원래 순서"여도 순서는 유지)
+  const keep = new Set([...out].sort((a, b) => size(b) - size(a)).slice(0, n));
+  const kept = out.filter((row) => keep.has(row));
+  const rest = out.filter((row) => !keep.has(row));
+  if (foldKeys.length === 0) return kept;
+  const other: AggregatedRow = { [xKey]: OTHER_SERIES };
+  for (const k of foldKeys) other[k] = rest.reduce((a, row) => a + (Number(row[k]) || 0), 0);
+  return [...kept, other];
+}
+
+/**
  * 막대·라인·산점도.
  * 제목은 대시보드 패널 머리글(탭 이름)에 표시하므로 차트 안에서는 숨깁니다 (PNG 내보내기 때만 표시).
  * 눈금·격자는 옅게, 막대 끝은 4px 둥글게, 선은 2px, 시리즈가 2개 이상일 때만 범례를 표시합니다.
@@ -125,6 +154,18 @@ export function buildAxisChart(
     defs = selectedMeasures.map(m => ({ name: m.label ?? m.field, key: m.label ?? m.field, color: m.color }));
   }
 
+  // 막대 정렬·상위 N개 (X축이 날짜면 시간 순서를 지키기 위해 적용하지 않음)
+  if (type === 'bar' && !xDim?.grain && ((display?.sort && display.sort !== 'none') || display?.topN)) {
+    const isAdditive = (agg?: string) => agg === 'sum' || agg === 'count';
+    // 크기 기준: 구분이 있으면 구분 값 합계(누적 막대 전체 높이), 없으면 첫 번째 값
+    const sizeKeys = seriesDim ? defs.map((d) => d.key) : defs.slice(0, 1).map((d) => d.key);
+    const foldKeys = seriesDim
+      ? isAdditive(firstMeasure?.agg) ? defs.map((d) => d.key) : []
+      : selectedMeasures.filter((m) => isAdditive(m.agg)).map((m) => m.label ?? m.field);
+    source = sortAndTop(source, dimensionKey, sizeKeys, foldKeys, display);
+  }
+
+  const hasOtherRow = source.some((r) => r[dimensionKey] === OTHER_SERIES);
   const multiSeries = defs.length > 1;
   const stacked = Boolean(display?.stacked) && type !== 'scatter';
   const horizontal = Boolean(display?.horizontal) && type === 'bar';
@@ -180,7 +221,7 @@ export function buildAxisChart(
   const xAxis: Xaxis = { id: 'xAxis-main', ...(horizontal ? valueAxis : categoryAxis) };
   const yAxis: Yaxis = { id: 'yAxis-main', ...(horizontal ? categoryAxis : valueAxis) };
 
-  const showSymbols = source.length <= 24;
+  const showSymbols = display?.points === 'show' ? true : display?.points === 'hide' ? false : source.length <= 24;
   const series: Series[] = defs.map(def => {
     const { name, key, color } = def;
     const base: Series = {
@@ -195,24 +236,29 @@ export function buildAxisChart(
     };
 
     if (type === 'bar') {
+      // 상위 N개로 묶은 "기타" 막대는 개별 항목이 아니므로 중립 회색 (구분이 있으면 조각마다 구분 색을 유지)
+      const barColor = (hasOtherRow && !seriesDim && color
+        ? (p: { name?: string }) => (p.name === OTHER_SERIES ? OTHER_COLOR : color)
+        : color) as string | undefined; // ECharts 는 색 자리에 함수도 받음
       return {
         ...base,
         barMaxWidth: 36,
         barGap: '20%',
         // 누적 막대는 조각 사이에 흰 간격, 아니면 막대 끝만 둥글게
         itemStyle: stacked
-          ? { color, borderColor: CHART_INK.surface, borderWidth: 1 }
-          : { color, borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] },
+          ? { color: barColor, borderColor: CHART_INK.surface, borderWidth: 1 }
+          : { color: barColor, borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] },
       };
     }
     if (type === 'line') {
-      // 면 채움: 누적이면 시리즈마다 옅은 단색(누적 영역), 시리즈 하나면 그라데이션, 여러 개면 없음(겹쳐서 탁해짐)
-      const areaStyle = !color
+      // 면 채움(자동): 누적이면 시리즈마다 옅은 단색(누적 영역), 시리즈 하나면 그라데이션, 여러 개면 없음(겹쳐서 탁해짐)
+      // "채움"을 고르면 여러 개여도 아주 옅게, "없음"이면 채우지 않음
+      const areaStyle = !color || display?.area === 'hide'
         ? undefined
         : stacked
           ? { color: withAlpha(color, 0.22) }
           : multiSeries
-            ? undefined
+            ? display?.area === 'show' ? { color: withAlpha(color, 0.1) } : undefined
             : {
                 color: {
                   type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
@@ -224,6 +270,7 @@ export function buildAxisChart(
         symbol: 'circle',
         symbolSize: 6,
         showSymbol: showSymbols,
+        smooth: display?.smooth ? 0.35 : false,
         lineStyle: { width: 2, color },
         ...(areaStyle ? { areaStyle } : {}),
       };

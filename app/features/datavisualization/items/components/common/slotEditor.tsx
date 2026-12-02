@@ -32,7 +32,7 @@ export interface SlotEditorContext {
   table?: TableNode;
   /** 템플릿 역할 (템플릿으로 만든 아이템만) + 현재 연결된 컬럼 */
   roles: { key: string; label: string; type: string; column: string | null }[];
-  /** 현재 데이터로 해석한 결과 (모양 창의 항목별 색 목록용) */
+  /** 현재 데이터로 해석한 결과 ([표시·색상] 탭의 항목별 색 목록용) */
   resolved?: ResolveResult;
 }
 
@@ -105,18 +105,20 @@ const SlotEditor = ({
         };
 
         return (
-          <div key={slot.key} className="rounded-xl border p-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <Label className="font-semibold">
-                {slot.label}
-                {slot.required && <span className="ml-1 text-[10px] text-primary">필수</span>}
-              </Label>
+          <div key={slot.key} className="space-y-1.5">
+            <div className="flex min-h-7 items-center justify-between">
+              <Label className="text-sm font-medium">{slot.label}</Label>
               {slot.multiple && (
                 <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 text-xs" onClick={addRow}>
                   <Plus className="h-3.5 w-3.5" /> 추가
                 </Button>
               )}
             </div>
+
+            {/* 필수 칸이 비었을 때만 안내 (배지를 늘 붙이는 대신) */}
+            {slot.required && !values.some((v) => isRoleRef(v.ref) || v.ref.column) && (
+              <p className="text-xs text-destructive">컬럼을 연결해야 차트가 그려집니다.</p>
+            )}
 
             {rows.map((value, index) => {
               const current = value && (isRoleRef(value.ref) || value.ref.column) ? encodeRef(value.ref) : undefined;
@@ -135,7 +137,8 @@ const SlotEditor = ({
                           <SelectLabel>템플릿 항목</SelectLabel>
                           {roleOptions.map((r) => (
                             <SelectItem key={`role:${r.key}`} value={`role:${r.key}`}>
-                              {r.label} → {r.column ?? "미연결"}
+                              {/* 역할 이름과 연결된 컬럼 이름이 같으면 한 번만 */}
+                              {r.label === r.column ? r.label : `${r.label} → ${r.column ?? "미연결"}`}
                             </SelectItem>
                           ))}
                         </SelectGroup>

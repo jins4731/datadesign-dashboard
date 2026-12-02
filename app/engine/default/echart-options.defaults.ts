@@ -39,7 +39,7 @@ export const DEFAULT_COLORS = [
 ];
 
 export const CHART_OPTION_SUPPORT: Record<ChartType, ActiveOption['componentType'][]> = {
-  // 'style' = 모양(색 등) 창. 패널 머리글의 🎨 버튼
+  // 'style' = 설정 창의 [표시·색상] 탭이 있는 항목 (없으면 [데이터] 탭만). 'xAxis'·'yAxis' = 축 클릭으로 설정 창을 엶
   bar: ['xAxis', 'yAxis', 'series', 'style'],
   line: ['xAxis', 'yAxis', 'series', 'style'],
   scatter: ['xAxis', 'yAxis', 'series', 'style'],

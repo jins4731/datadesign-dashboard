@@ -78,6 +78,20 @@ export interface ChartDisplay {
   showTotal?: boolean;
   /** 워터폴: 첫 항목을 시작값(합계 막대)으로 */
   firstAsTotal?: boolean;
+  /** 막대: 값 기준 정렬 (none = 데이터 순서). X축이 날짜면 적용하지 않음 */
+  sort?: 'none' | 'desc' | 'asc';
+  /** 막대: 상위 N개만 (나머지는 합계·건수면 "기타"로 묶고, 그 외 집계는 제외) */
+  topN?: number | null;
+  /** 라인: 부드러운 곡선 */
+  smooth?: boolean;
+  /** 라인: 점 표시 (auto = 점이 24개 이하일 때만) */
+  points?: 'auto' | 'show' | 'hide';
+  /** 라인: 면 채움 (auto = 시리즈 하나·누적일 때만) */
+  area?: 'auto' | 'show' | 'hide';
+  /** 파이: 도넛 모양 (기본 true) */
+  donut?: boolean;
+  /** 파이: 조각 라벨 */
+  pieLabel?: 'percent' | 'value' | 'none';
 }
 
 /** 엔진(차트 빌더)에 들어가는 형태: 슬롯을 실제 컬럼으로 바꾼 결과 */

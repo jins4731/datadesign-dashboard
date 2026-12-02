@@ -13,8 +13,7 @@ import ItemGroup from '../items/components/common/itemGroup';
 import type { SlotEditorContext } from "../items/components/common/slotEditor";
 import { loadSavedDashboard, type SavedChartsJson } from "../items/utils/savedDashboard";
 import { resolveItem, type ResolveResult } from "~/engine/resolve";
-import { ChevronDown, Download, Palette, Save, Settings2, Trash2 } from 'lucide-react';
-import { CHART_OPTION_SUPPORT } from "~/engine/default/echart-options.defaults";
+import { ChevronDown, Download, Save, Settings, Trash2 } from 'lucide-react';
 import { Button } from "~/common/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "~/common/components/ui/dialog";
 import { Input } from "~/common/components/ui/input";
@@ -34,7 +33,9 @@ import { isEChartType, type ChartSettings } from "~/engine/types/chart-config.ty
 import { getTemplate } from "~/features/templates/data/templates";
 import { instantiateTemplate } from "~/features/templates/utils/instantiate";
 import type { TemplateSelection } from "~/features/templates/types";
-import ItemOptionDialog from "../items/components/common/itemOptionDialog";
+import { ItemSettingsPanel } from "../items/components/settings/itemSettingsPanel";
+import { targetFromOption, type SettingsDraft, type SettingsTabKey } from "../items/components/settings/settingsRegistry";
+import { useSidebar } from "~/common/components/ui/sidebar";
 import { ChartRegistryContext } from "~/features/datavisualization/context/ChartRegistryContext";
 
 /**
@@ -141,14 +142,17 @@ const Visualization = () => {
   const dataTables: TableData[] = boot.dataTables ?? contextDataTables;
   const template = getTemplate(boot.templateId);
 
-  const { model, chartConfigs, mapping, addItem, updateItemConfigBatch, removeItem } = useLayoutItems(boot.initial);
+  const { model, chartConfigs, mapping, addItem, updateItemConfigBatch, replaceItemConfig, removeItem } = useLayoutItems(boot.initial);
 
   const [tables, setTables] = useState<TableNode[]>(() => {
     const firstMappedTable = Object.values(mapping.sources).find((s) => s.tableId)?.tableId;
     const selectedId = firstMappedTable ?? dataTables[0]?.table.id;
     return dataTables.map((dt) => ({ ...dt.table, isSelected: dt.table.id === selectedId }));
   });
-  const [dialogState, setDialogState] = useState<ActiveOption | null>(null);
+  // 항목 설정 패널 (오른쪽). 편집은 즉시 반영, 취소하면 연 시점 상태(스냅샷)로 되돌림
+  const [settingsTarget, setSettingsTarget] = useState<{ id: string; focus?: { key: string; nonce: number } } | null>(null);
+  const [settingsTab, setSettingsTab] = useState<SettingsTabKey>('data');
+  const settingsSnapshot = useRef<{ id: string; config: ChartSettings } | null>(null);
   const headerSlot = useHeaderSlot();
 
   // 패널을 끌어 옮기거나 나누면 flexlayout 이 모델을 직접 바꾸므로, 그때마다 캔버스 최소 크기를 다시 계산
@@ -157,6 +161,34 @@ const Visualization = () => {
     const { rows, cols } = measureLayout(model.toJson().layout);
     return { height: rows * PANEL_MIN_SIZE, width: cols * PANEL_MIN_SIZE };
   }, [model, layoutVersion]);
+  // 설정 패널이 가리키던 항목이 지워지면 패널 닫기
+  useEffect(() => {
+    if (settingsTarget && !chartConfigs[settingsTarget.id]) {
+      setSettingsTarget(null);
+      settingsSnapshot.current = null;
+    }
+  }, [settingsTarget, chartConfigs]);
+
+  // 설정 패널을 여는 동안 왼쪽 메뉴를 아이콘 줄로 접어 캔버스 폭을 확보하고, 닫으면 원래대로
+  // (사용자가 직접 접어 둔 상태였다면 그대로 둠)
+  const { open: sidebarOpen, setOpen: setSidebarOpen, isMobile } = useSidebar();
+  const sidebarWasOpen = useRef<boolean | null>(null);
+  const panelOpen = settingsTarget !== null;
+  useEffect(() => {
+    if (isMobile) return;
+    if (panelOpen && sidebarWasOpen.current === null) {
+      sidebarWasOpen.current = sidebarOpen;
+      if (sidebarOpen) setSidebarOpen(false);
+    } else if (!panelOpen && sidebarWasOpen.current !== null) {
+      if (sidebarWasOpen.current) setSidebarOpen(true);
+      sidebarWasOpen.current = null;
+    }
+  }, [panelOpen]);
+  // 패널을 연 채 다른 화면으로 이동해도 메뉴는 원래대로
+  useEffect(() => () => {
+    if (sidebarWasOpen.current) setSidebarOpen(true);
+  }, []);
+
   // 저장: 저장된 대시보드면 "저장" 이 바로 덮어쓰고, 처음이면 이름을 묻고 새로 만듦
   const navigate = useNavigate();
   const saveFetcher = useFetcher<typeof action>();
@@ -204,7 +236,7 @@ const Visualization = () => {
     const templateSource = template?.sources.find((s) => s.key === settings.source);
     return {
       table,
-      // 모양 창이 항목별 색 목록(파이 조각·구분 값 등)을 만들 때 사용
+      // [표시·색상] 탭이 항목별 색 목록(파이 조각·구분 값 등)을 만들 때 사용
       resolved: itemId ? resolvedItems[itemId] : undefined,
       roles: (templateSource?.roles ?? []).map((role) => ({
         key: role.key,
@@ -213,6 +245,44 @@ const Visualization = () => {
         column: source?.columns[role.key] ?? null,
       })),
     };
+  };
+
+  /** 설정 패널 열기. 어디서 열었는지에 따라 탭·섹션을 고르고, 다른 항목으로 바꾸면 그 항목의 스냅샷을 새로 잡음 */
+  function openSettings(option: ActiveOption) {
+    const { tab, section } = targetFromOption(option.componentType);
+    if (tab) setSettingsTab(tab);
+    if (settingsSnapshot.current?.id !== option.id) {
+      settingsSnapshot.current = chartConfigs[option.id] ? { id: option.id, config: chartConfigs[option.id] } : null;
+    }
+    setSettingsTarget({ id: option.id, focus: section ? { key: section, nonce: Date.now() } : undefined });
+  }
+
+  /** 편집 즉시 반영. 제목을 바꾸면 패널 머리글(탭 이름)도 함께 */
+  const updateSettings = (patch: Partial<SettingsDraft>) => {
+    if (!settingsTarget) return;
+    const { id } = settingsTarget;
+    const prevTitle = chartConfigs[id]?.options?.title?.text;
+    updateItemConfigBatch(id, patch);
+    const nextTitle = patch.options?.title?.text;
+    if (patch.options && nextTitle !== undefined && nextTitle !== prevTitle) model.doAction(Actions.renameTab(id, nextTitle));
+  };
+
+  const closeSettings = () => {
+    setSettingsTarget(null);
+    settingsSnapshot.current = null;
+  };
+
+  /** 취소: 연 시점 상태로 통째로 되돌리고(제목 포함) 닫기 */
+  const cancelSettings = () => {
+    const snapshot = settingsSnapshot.current;
+    if (snapshot && chartConfigs[snapshot.id]) {
+      replaceItemConfig(snapshot.id, snapshot.config);
+      const title = snapshot.config.options?.title?.text;
+      if (title !== undefined && title !== chartConfigs[snapshot.id]?.options?.title?.text) {
+        model.doAction(Actions.renameTab(snapshot.id, title));
+      }
+    }
+    closeSettings();
   };
 
   const selectTable = (id: string) => {
@@ -226,7 +296,7 @@ const Visualization = () => {
     if (!settings || !resolved) return null;
 
     const ItemComponent = ITEM_COMPONENTS[settings.type];
-    return <ItemComponent id={id} settings={settings} resolved={resolved} openOption={setDialogState} />;
+    return <ItemComponent id={id} settings={settings} resolved={resolved} openOption={openSettings} />;
   };
 
   /** 항목 제목: 패널 머리글(탭 이름)과 아이템 설정(options.title.text)을 함께 바꿈 */
@@ -284,31 +354,15 @@ const Visualization = () => {
       <button
         key="settings"
         type="button"
-        title="항목 설정"
-        aria-label="항목 설정"
+        title="설정 (데이터·표시·색상)"
+        aria-label="설정"
         className={iconButton}
         onMouseDown={(e) => e.stopPropagation()}
-        onClick={() => setDialogState({ id, componentType: "series" })}
+        onClick={() => openSettings({ id, componentType: "settings" })}
       >
-        <Settings2 className="h-4 w-4" />
+        <Settings className="h-4 w-4" />
       </button>,
     );
-    // 모양(색 등): 바꿀 것이 있는 항목만
-    if (settings && CHART_OPTION_SUPPORT[settings.type].includes('style')) {
-      renderValues.buttons.push(
-        <button
-          key="style"
-          type="button"
-          title="모양"
-          aria-label="모양"
-          className={iconButton}
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={() => setDialogState({ id, componentType: "style" })}
-        >
-          <Palette className="h-4 w-4" />
-        </button>,
-      );
-    }
     if (settings && isEChartType(settings.type)) {
       renderValues.buttons.push(
         <button
@@ -535,11 +589,11 @@ const Visualization = () => {
   );
 
   return (
-    <div className="h-full">
+    <div className="flex h-full gap-2">
       {headerSlot && createPortal(toolbar, headerSlot)}
 
       {/* 패널 캔버스: 쌓인 패널이 화면에 다 들어가면 그대로, 눌릴 만큼 많을 때만 최소 크기를 두고 스크롤 */}
-      <div className="dashboard-canvas scrollbar-thin relative h-full overflow-auto rounded-xl bg-muted/50">
+      <div className="dashboard-canvas scrollbar-thin relative h-full min-w-0 flex-1 overflow-auto rounded-xl bg-muted/50">
         <div className="relative h-full" style={{ minHeight: canvasMin.height, minWidth: canvasMin.width }}>
           <Layout
             model={model}
@@ -566,28 +620,20 @@ const Visualization = () => {
         </div>
       </div>
 
-      {/* 차트 옵션 다이얼로그 */}
-      <Dialog open={!!dialogState} onOpenChange={(open) => { if (!open) setDialogState(null); }}>
-        <DialogContent className="sm:max-w-[480px] rounded-xl shadow-lg">
-          {dialogState && chartConfigs[dialogState.id] && (
-            <ItemOptionDialog
-              key={`${dialogState.id}:${dialogState.componentType}`}
-              close={() => setDialogState(null)}
-              activeOption={dialogState}
-              settings={chartConfigs[dialogState.id]}
-              context={getSlotContext(chartConfigs[dialogState.id], dialogState.id)}
-              onApply={(next) => {
-                updateItemConfigBatch(dialogState.id, next);
-                // 설정 창에서 제목을 바꾸면 패널 머리글(탭 이름)도 함께 변경
-                const text = next.options?.title?.text;
-                if (text && text !== chartConfigs[dialogState.id]?.options?.title?.text) {
-                  model.doAction(Actions.renameTab(dialogState.id, text));
-                }
-              }}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      {/* 항목 설정 패널: 캔버스 오른쪽에 붙어 차트를 가리지 않음 (좁은 화면에서는 전체 덮개) */}
+      {settingsTarget && chartConfigs[settingsTarget.id] && (
+        <ItemSettingsPanel
+          key={settingsTarget.id}
+          draft={chartConfigs[settingsTarget.id]}
+          context={getSlotContext(chartConfigs[settingsTarget.id], settingsTarget.id)}
+          tab={settingsTab}
+          onTabChange={setSettingsTab}
+          focusSection={settingsTarget.focus}
+          update={updateSettings}
+          onCancel={cancelSettings}
+          onDone={closeSettings}
+        />
+      )}
 
       {/* 저장하지 않은 변경이 있을 때 다른 화면으로 이동하려 하면 */}
       <Dialog open={blocker.state === 'blocked'} onOpenChange={(open) => { if (!open && !saving) blocker.reset?.(); }}>
