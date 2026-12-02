@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useHeaderSlot } from "~/features/app-shell/useHeaderSlot";
 import { measureLayout } from "../items/utils/layoutJson";
@@ -8,11 +8,8 @@ import type { Route } from "./+types/visualization";
 import { Action, Actions, BorderNode, Layout, TabSetNode, type ITabSetRenderValues } from 'flexlayout-react';
 import "flexlayout-react/style/light.css";
 import "./visualization.css";
-import { ITEM_COMPONENTS } from "../items/components/itemRegistry";
 import ItemGroup from '../items/components/common/itemGroup';
-import type { SlotEditorContext } from "../items/components/common/slotEditor";
 import { loadSavedDashboard, type SavedChartsJson } from "../items/utils/savedDashboard";
-import { resolveItem, type ResolveResult } from "~/engine/resolve";
 import { ChevronDown, Download, Save, Settings, Trash2 } from 'lucide-react';
 import { Button } from "~/common/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "~/common/components/ui/dialog";
@@ -33,7 +30,9 @@ import { isEChartType, type ChartSettings } from "~/engine/types/chart-config.ty
 import { getTemplate } from "~/features/templates/data/templates";
 import { instantiateTemplate } from "~/features/templates/utils/instantiate";
 import type { TemplateSelection } from "~/features/templates/types";
-import { ItemSettingsPanel } from "../items/components/settings/itemSettingsPanel";
+import { SettingsPanelContainer } from "../items/components/settings/settingsPanelContainer";
+import { ItemContainer } from "../items/components/itemContainer";
+import { DashboardStoreContext } from "../items/store/dashboardStore";
 import { targetFromOption, type SettingsDraft, type SettingsTabKey } from "../items/components/settings/settingsRegistry";
 import { useSidebar } from "~/common/components/ui/sidebar";
 import { ChartRegistryContext } from "~/features/datavisualization/context/ChartRegistryContext";
@@ -142,10 +141,17 @@ const Visualization = () => {
   const dataTables: TableData[] = boot.dataTables ?? contextDataTables;
   const template = getTemplate(boot.templateId);
 
-  const { model, chartConfigs, mapping, addItem, updateItemConfigBatch, replaceItemConfig, removeItem } = useLayoutItems(boot.initial);
+  // 아이템 설정·매핑은 저장소(store)에 있음 — 이 페이지는 항목 편집 때 다시 렌더되지 않고,
+  // 필요한 값만 useDashboard 로 구독하거나(항목 수) 쓸 때 store.getState() 로 읽음
+  const { model, store, addItem, updateItemConfigBatch, replaceItemConfig, removeItem } = useLayoutItems(boot.initial, dataTables);
+  const itemCount = useSyncExternalStore(
+    store.subscribe,
+    () => Object.keys(store.getState().chartConfigs).length,
+    () => Object.keys(store.getState().chartConfigs).length,
+  );
 
   const [tables, setTables] = useState<TableNode[]>(() => {
-    const firstMappedTable = Object.values(mapping.sources).find((s) => s.tableId)?.tableId;
+    const firstMappedTable = Object.values(store.getState().mapping.sources).find((s) => s.tableId)?.tableId;
     const selectedId = firstMappedTable ?? dataTables[0]?.table.id;
     return dataTables.map((dt) => ({ ...dt.table, isSelected: dt.table.id === selectedId }));
   });
@@ -161,14 +167,6 @@ const Visualization = () => {
     const { rows, cols } = measureLayout(model.toJson().layout);
     return { height: rows * PANEL_MIN_SIZE, width: cols * PANEL_MIN_SIZE };
   }, [model, layoutVersion]);
-  // 설정 패널이 가리키던 항목이 지워지면 패널 닫기
-  useEffect(() => {
-    if (settingsTarget && !chartConfigs[settingsTarget.id]) {
-      setSettingsTarget(null);
-      settingsSnapshot.current = null;
-    }
-  }, [settingsTarget, chartConfigs]);
-
   // 설정 패널을 여는 동안 왼쪽 메뉴를 아이콘 줄로 접어 캔버스 폭을 확보하고, 닫으면 원래대로
   // (사용자가 직접 접어 둔 상태였다면 그대로 둠)
   const { open: sidebarOpen, setOpen: setSidebarOpen, isMobile } = useSidebar();
@@ -199,69 +197,52 @@ const Visualization = () => {
   const [saveDialog, setSaveDialog] = useState<null | 'create' | 'rename' | 'copy'>(null);
   const [dialogName, setDialogName] = useState('');
 
-  // 저장되지 않은 변경: 바뀔 때마다 번호를 올리고, 저장 요청을 보낸 시점의 번호와 비교
-  // (저장 중에 또 바꾸면 저장이 끝나도 "저장되지 않은 변경" 이 남음)
-  const [changeVersion, setChangeVersion] = useState(0);
-  const [savedVersion, setSavedVersion] = useState(0);
+  // 저장되지 않은 변경: 바뀔 때마다 번호를 올리고(ref — 페이지를 다시 렌더하지 않음), 저장 요청을 보낸 시점의 번호와 비교
+  // (저장 중에 또 바꾸면 저장이 끝나도 "저장되지 않은 변경" 이 남음). 화면에는 dirty 가 바뀔 때만 반영
+  const changeVersion = useRef(0);
+  const savedVersion = useRef(0);
   const submittedVersion = useRef(0);
-  const markChanged = () => setChangeVersion((v) => v + 1);
-  // 아이템 설정·매핑이 실제로 다른 객체로 바뀌었을 때만 변경으로 셈
-  // ("첫 실행 건너뛰기" 방식은 개발 모드 StrictMode 의 effect 재실행을 변경으로 오인함)
-  const lastContent = useRef({ chartConfigs, mapping });
+  const [dirty, setDirty] = useState(false);
+  const markChanged = () => {
+    changeVersion.current += 1;
+    setDirty(true); // 이미 true 면 React 가 렌더를 건너뜀
+  };
+  // 아이템 설정·매핑이 실제로 다른 객체로 바뀌었을 때만 변경으로 셈 (데이터 갱신은 제외)
   useEffect(() => {
-    const last = lastContent.current;
-    if (last.chartConfigs === chartConfigs && last.mapping === mapping) return;
-    lastContent.current = { chartConfigs, mapping };
-    markChanged();
-  }, [chartConfigs, mapping]);
-  const dirty = changeVersion !== savedVersion;
+    let last = store.getState();
+    return store.subscribe(() => {
+      const next = store.getState();
+      if (next.chartConfigs !== last.chartConfigs || next.mapping !== last.mapping) markChanged();
+      last = next;
+    });
+  }, [store]);
   const saving = saveFetcher.state !== 'idle';
 
   const selectedTableId = tables.find((t) => t.isSelected)?.id;
   const selectedTable = dataTables.find((dt) => dt.table.id === selectedTableId)?.table;
 
-  // 슬롯 → 실제 컬럼 해석. 설정·매핑·데이터가 바뀔 때만 다시 계산
-  const resolvedItems = useMemo(() => {
-    const result: Record<string, ResolveResult> = {};
-    for (const [id, settings] of Object.entries(chartConfigs)) {
-      result[id] = resolveItem(settings, mapping, dataTables);
-    }
-    return result;
-  }, [chartConfigs, mapping, dataTables]);
-
-  /** 옵션 다이얼로그에서 고를 수 있는 시트 컬럼과 템플릿 역할 */
-  const getSlotContext = (settings: ChartSettings, itemId?: string): SlotEditorContext => {
-    const source = mapping.sources[settings.source];
-    const table = dataTables.find((dt) => dt.table.id === source?.tableId)?.table;
-    const templateSource = template?.sources.find((s) => s.key === settings.source);
-    return {
-      table,
-      // [표시·색상] 탭이 항목별 색 목록(파이 조각·구분 값 등)을 만들 때 사용
-      resolved: itemId ? resolvedItems[itemId] : undefined,
-      roles: (templateSource?.roles ?? []).map((role) => ({
-        key: role.key,
-        label: role.label,
-        type: role.type,
-        column: source?.columns[role.key] ?? null,
-      })),
-    };
-  };
+  const getItem = (id: string) => store.getState().chartConfigs[id];
 
   /** 설정 패널 열기. 어디서 열었는지에 따라 탭·섹션을 고르고, 다른 항목으로 바꾸면 그 항목의 스냅샷을 새로 잡음 */
-  function openSettings(option: ActiveOption) {
+  const openSettingsImpl = (option: ActiveOption) => {
     const { tab, section } = targetFromOption(option.componentType);
     if (tab) setSettingsTab(tab);
     if (settingsSnapshot.current?.id !== option.id) {
-      settingsSnapshot.current = chartConfigs[option.id] ? { id: option.id, config: chartConfigs[option.id] } : null;
+      const current = getItem(option.id);
+      settingsSnapshot.current = current ? { id: option.id, config: current } : null;
     }
     setSettingsTarget({ id: option.id, focus: section ? { key: section, nonce: Date.now() } : undefined });
-  }
+  };
+  // 항목에는 항상 같은 함수를 넘김 (ItemContainer 의 memo 유지). 내용은 최신 구현을 호출
+  const openSettingsRef = useRef(openSettingsImpl);
+  openSettingsRef.current = openSettingsImpl;
+  const openSettings = useCallback((option: ActiveOption) => openSettingsRef.current(option), []);
 
   /** 편집 즉시 반영. 제목을 바꾸면 패널 머리글(탭 이름)도 함께 */
   const updateSettings = (patch: Partial<SettingsDraft>) => {
     if (!settingsTarget) return;
     const { id } = settingsTarget;
-    const prevTitle = chartConfigs[id]?.options?.title?.text;
+    const prevTitle = getItem(id)?.options?.title?.text;
     updateItemConfigBatch(id, patch);
     const nextTitle = patch.options?.title?.text;
     if (patch.options && nextTitle !== undefined && nextTitle !== prevTitle) model.doAction(Actions.renameTab(id, nextTitle));
@@ -275,10 +256,11 @@ const Visualization = () => {
   /** 취소: 연 시점 상태로 통째로 되돌리고(제목 포함) 닫기 */
   const cancelSettings = () => {
     const snapshot = settingsSnapshot.current;
-    if (snapshot && chartConfigs[snapshot.id]) {
+    const current = snapshot ? getItem(snapshot.id) : undefined;
+    if (snapshot && current) {
       replaceItemConfig(snapshot.id, snapshot.config);
       const title = snapshot.config.options?.title?.text;
-      if (title !== undefined && title !== chartConfigs[snapshot.id]?.options?.title?.text) {
+      if (title !== undefined && title !== current.options?.title?.text) {
         model.doAction(Actions.renameTab(snapshot.id, title));
       }
     }
@@ -289,19 +271,12 @@ const Visualization = () => {
     setTables((prev) => prev.map((t) => ({ ...t, isSelected: t.id === id })));
   };
 
-  const factory = (node: any) => {
-    const id = node.getId();
-    const settings = chartConfigs[id];
-    const resolved = resolvedItems[id];
-    if (!settings || !resolved) return null;
-
-    const ItemComponent = ITEM_COMPONENTS[settings.type];
-    return <ItemComponent id={id} settings={settings} resolved={resolved} openOption={openSettings} />;
-  };
+  // 각 패널은 ItemContainer 가 자기 설정만 구독해 그림 (다른 항목이 바뀌어도 다시 그리지 않음)
+  const factory = (node: any) => <ItemContainer id={node.getId()} openOption={openSettings} />;
 
   /** 항목 제목: 패널 머리글(탭 이름)과 아이템 설정(options.title.text)을 함께 바꿈 */
   const setItemTitle = (id: string, text: string) => {
-    const settings = chartConfigs[id];
+    const settings = getItem(id);
     if (!settings?.options) return;
     updateItemConfigBatch(id, { options: { ...settings.options, title: { ...settings.options.title, text } } });
   };
@@ -326,7 +301,7 @@ const Visualization = () => {
     if (!selectedNode) return;
 
     const id = selectedNode.getId();
-    const settings = chartConfigs[id];
+    const settings = getItem(id);
 
     // 차트 제목은 화면에서는 머리글에만 보이므로, 이미지로 저장할 때만 차트 안에 제목을 잠깐 표시
     const onDownload = () => {
@@ -386,7 +361,9 @@ const Visualization = () => {
       saveFetcher.submit({ intent, name, dashboardId: savedId ?? '' }, { method: 'post' });
       return;
     }
-    submittedVersion.current = changeVersion;
+    submittedVersion.current = changeVersion.current;
+    // 저장 시점의 상태를 저장소에서 한 번 읽음 (이 페이지는 항목 편집을 구독하지 않음)
+    const { chartConfigs, mapping } = store.getState();
     saveFetcher.submit(
       {
         intent,
@@ -437,7 +414,10 @@ const Visualization = () => {
     }
     setSaveName(result.name);
     setSavedAt(result.savedAt);
-    if (result.intent !== 'rename') setSavedVersion(submittedVersion.current);
+    if (result.intent !== 'rename') {
+      savedVersion.current = submittedVersion.current;
+      setDirty(changeVersion.current !== savedVersion.current);
+    }
     // "저장하고 나가기": 저장이 끝난 뒤 막아 두었던 이동을 이어서 진행
     if (leaveAfterSave.current && blockerRef.current?.state === 'blocked') {
       leaveAfterSave.current = false;
@@ -487,7 +467,7 @@ const Visualization = () => {
   };
 
   // 나갈 때 경고: 저장 후 바뀐 내용이 있거나, 한 번도 저장하지 않았는데 항목이 있으면
-  const hasUnsaved = dirty || (!savedId && Object.keys(chartConfigs).length > 0);
+  const hasUnsaved = dirty || (!savedId && itemCount > 0);
   const hasUnsavedRef = useRef(hasUnsaved);
   hasUnsavedRef.current = hasUnsaved;
   const allowLeave = useRef(false);
@@ -589,6 +569,7 @@ const Visualization = () => {
   );
 
   return (
+    <DashboardStoreContext.Provider value={store}>
     <div className="flex h-full gap-2">
       {headerSlot && createPortal(toolbar, headerSlot)}
 
@@ -601,12 +582,13 @@ const Visualization = () => {
             onRenderTabSet={onRenderTabSet}
             onAction={onAction}
             onModelChange={(_model, layoutAction) => {
-              setLayoutVersion((v) => v + 1);
+              // 캔버스 최소 크기는 패널 배치가 바뀔 때만 다시 계산 (제목 변경·탭 선택 때 페이지를 다시 렌더하지 않도록)
+              if (!VIEW_ONLY_ACTIONS.has(layoutAction.type) && layoutAction.type !== Actions.RENAME_TAB) setLayoutVersion((v) => v + 1);
               // 탭 선택·최대화처럼 내용이 바뀌지 않는 동작은 "저장되지 않은 변경" 으로 치지 않음
               if (!VIEW_ONLY_ACTIONS.has(layoutAction.type)) markChanged();
             }}
           />
-          {Object.keys(chartConfigs).length === 0 && (
+          {itemCount === 0 && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 text-center">
               <div className="max-w-sm space-y-2">
                 <p className="text-base font-semibold">아직 항목이 없습니다</p>
@@ -621,17 +603,17 @@ const Visualization = () => {
       </div>
 
       {/* 항목 설정 패널: 캔버스 오른쪽에 붙어 차트를 가리지 않음 (좁은 화면에서는 전체 덮개) */}
-      {settingsTarget && chartConfigs[settingsTarget.id] && (
-        <ItemSettingsPanel
-          key={settingsTarget.id}
-          draft={chartConfigs[settingsTarget.id]}
-          context={getSlotContext(chartConfigs[settingsTarget.id], settingsTarget.id)}
+      {settingsTarget && (
+        <SettingsPanelContainer
+          itemId={settingsTarget.id}
+          template={template}
           tab={settingsTab}
           onTabChange={setSettingsTab}
           focusSection={settingsTarget.focus}
           update={updateSettings}
           onCancel={cancelSettings}
           onDone={closeSettings}
+          onMissing={closeSettings}
         />
       )}
 
@@ -693,6 +675,7 @@ const Visualization = () => {
         </DialogContent>
       </Dialog>
     </div>
+    </DashboardStoreContext.Provider>
   );
 };
 
