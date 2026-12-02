@@ -2,7 +2,7 @@ import type { ChartDisplay, ChartType } from "../types/chart-config.types";
 
 /** 옵션을 보여줄지 정할 때 쓰는 현재 데이터 상태 */
 export interface DisplayContext {
-  /** X축(항목)이 날짜 컬럼인지: 정렬·상위 N개는 시간 순서를 깨므로 숨김 */
+  /** X축(항목)이 날짜 컬럼인지: 정렬·상위 N개는 시간 순서를 깨므로 쓸 수 없음 */
   dateX: boolean;
   /** 구분(시리즈 나누기)이 연결되어 있는지 */
   hasSeries: boolean;
@@ -14,14 +14,23 @@ type Base = {
   key: keyof ChartDisplay;
   label: string;
   description?: string;
-  /** false 면 이 옵션을 숨김 */
+  /** false 면 이 옵션을 숨김 (이 차트에서 의미가 없는 옵션) */
   when?: (ctx: DisplayContext) => boolean;
+  /**
+   * 지금 데이터에서는 쓸 수 없는 이유. 문자열을 돌려주면 숨기지 않고 흐리게 보여 주며 이유를 안내
+   * (숨기면 사용자가 기능이 없다고 오해하므로). 빌더도 같은 조건에서 값을 무시해야 함
+   */
+  disabledWhen?: (ctx: DisplayContext) => string | null;
 };
 
 export type DisplayOptionSpec =
   | (Base & { kind: 'boolean'; default: boolean })
   | (Base & { kind: 'choice'; default: string; choices: { value: string; label: string }[] })
   | (Base & { kind: 'number'; placeholder: string; min: number; max: number });
+
+/** X축이 날짜면 정렬·상위 N개를 쓸 수 없음 (axisChart 도 날짜 축이면 적용하지 않음) */
+const dateXReason = (ctx: DisplayContext) =>
+  ctx.dateX ? 'X축이 날짜면 쓸 수 없습니다 (시간 흐름이 끊김)' : null;
 
 const stacked: DisplayOptionSpec = {
   key: 'stacked',
@@ -49,7 +58,7 @@ export const DISPLAY_OPTIONS: Partial<Record<ChartType, DisplayOptionSpec[]>> = 
         { value: 'desc', label: '큰 순' },
         { value: 'asc', label: '작은 순' },
       ],
-      when: (ctx) => !ctx.dateX,
+      disabledWhen: dateXReason,
     },
     {
       key: 'topN',
@@ -59,7 +68,7 @@ export const DISPLAY_OPTIONS: Partial<Record<ChartType, DisplayOptionSpec[]>> = 
       min: 1,
       max: 50,
       description: '나머지는 "기타"로 묶음 (합계·건수일 때)',
-      when: (ctx) => !ctx.dateX,
+      disabledWhen: dateXReason,
     },
   ],
   line: [
@@ -97,7 +106,7 @@ export const DISPLAY_OPTIONS: Partial<Record<ChartType, DisplayOptionSpec[]>> = 
       min: 1,
       max: 50,
       description: '값이 큰 항목만 남김 (순서는 그대로, 나머지는 뺌)',
-      when: (ctx) => !ctx.dateX,
+      disabledWhen: dateXReason,
     },
   ],
   pie: [
