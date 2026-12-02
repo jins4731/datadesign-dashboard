@@ -29,22 +29,6 @@ export interface MeasureField {
   color?: string;
 }
 
-export interface FilterRule {
-  field: string;
-  operator: FilterOperator;
-  value: any;
-}
-
-export type FilterOperator =
-  | '='
-  | '!='
-  | '>'
-  | '<'
-  | '>='
-  | '<='
-  | 'in'
-  | 'not-in'
-  | 'between';
 
 export type GroupedData = Record<string, any[]>;
 export type AggregatedRow = Record<string, number | string>;

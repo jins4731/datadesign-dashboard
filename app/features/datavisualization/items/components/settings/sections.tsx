@@ -13,6 +13,7 @@ import type { ItemColors } from "~/engine/types/chart-config.types";
 import { DisplayOptionsEditor } from "../common/displayOptionsEditor";
 import SlotEditor from "../common/slotEditor";
 import { ColorChipRow } from "./colorChip";
+import { FilterSection } from "./filterSection";
 import type { SectionProps, SettingsSectionDef } from "./settingsRegistry";
 
 /** 한 줄 설정: 이름(왼쪽) + 조작(오른쪽), 아래에 도움말 */
@@ -411,6 +412,7 @@ const LEGEND_TYPES = new Set(["bar", "line", "scatter", "pie", "waterfall"]);
 export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
   { key: "basic", tab: "data", title: "제목", Component: BasicSection },
   { key: "fields", tab: "data", title: "데이터 연결", Component: FieldsSection },
+  { key: "filters", tab: "filter", title: "필터 조건", Component: FilterSection },
   { key: "params", tab: "data", title: "직접 입력 값", appliesTo: (d) => Boolean(ITEM_SPECS[d.type].params?.length), Component: ParamsSection },
   { key: "display", tab: "format", title: "표시", appliesTo: (d) => Boolean(DISPLAY_OPTIONS[d.type]?.length), Component: DisplaySection },
   { key: "axis", tab: "format", title: "축", appliesTo: (d) => CHART_OPTION_SUPPORT[d.type].includes("yAxis") && Boolean(d.options?.yAxis), Component: AxisSection },

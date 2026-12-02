@@ -1,4 +1,5 @@
-import type { DimensionField, FilterRule, MeasureField } from "./aggregation.types";
+import type { DimensionField, MeasureField } from "./aggregation.types";
+import type { ItemFilter } from "../utils/filter";
 import type { ItemBind } from "./binding.types";
 import type { SequentialScheme } from "../charts/chartStyle";
 import type { NumberFormat } from "../utils/format";
@@ -43,7 +44,8 @@ export interface ChartSettings {
   bind: ItemBind;
   /** 엑셀 컬럼이 아니라 사용자가 직접 입력하는 값 (ITEM_SPECS[type].params 기준, 예: 목표값) */
   params?: Record<string, number | null>;
-  filters?: FilterRule[];
+  /** 필터 조건 (모두 만족하는 행만 사용). resolveItem 이 적용 */
+  filters?: ItemFilter[];
   /** 제목 등 표현 옵션. ECharts 가 아닌 아이템은 title 만 사용 */
   options?: EChartsOptions;
   /** 막대·라인 표시 방식 (누적, 가로) */

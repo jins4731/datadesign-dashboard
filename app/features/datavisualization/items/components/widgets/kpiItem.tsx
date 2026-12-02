@@ -3,6 +3,7 @@ import { TrendingDown, TrendingUp } from "lucide-react";
 import { computeKpi } from "~/engine/widgets";
 import { formatPercent, PREVIOUS_PERIOD_LABEL } from "../../utils/format";
 import { numberFormatters } from "~/engine/utils/format";
+import { isActiveFilter } from "~/engine/utils/filter";
 import { WidgetFrame, type ItemProps } from "./widgetFrame";
 
 /**
@@ -52,6 +53,8 @@ const KpiItem = (props: ItemProps) => {
   const { resolved, compact, settings } = props;
   const color = settings.style?.colors?.single;
   const fmt = numberFormatters(settings.style?.number);
+  // 필터가 걸려 있으면 "전체 기간" 대신 "필터 적용"
+  const filtered = (settings.filters ?? []).some(isActiveFilter);
   const kpi = useMemo(() => (resolved.ok ? computeKpi(resolved.data, resolved.config) : null), [resolved]);
 
   return (
@@ -62,7 +65,7 @@ const KpiItem = (props: ItemProps) => {
             <div className={`font-bold tabular-nums tracking-tight ${compact ? "text-base" : "text-3xl"}`}>
               {compact ? fmt.short(kpi.value) : fmt.detail(kpi.value)}
             </div>
-            {!compact && <div className="text-xs text-muted-foreground">{kpi.label} · 전체 기간</div>}
+            {!compact && <div className="text-xs text-muted-foreground">{kpi.label} · {filtered ? "필터 적용" : "전체 기간"}</div>}
           </div>
 
           {kpi.trend && kpi.trend.change !== null && kpi.trend.last && (

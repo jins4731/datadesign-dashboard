@@ -10,7 +10,8 @@ import "flexlayout-react/style/light.css";
 import "./visualization.css";
 import ItemGroup from '../items/components/common/itemGroup';
 import { loadSavedDashboard, type SavedChartsJson } from "../items/utils/savedDashboard";
-import { ChevronDown, Download, Save, Settings, Trash2 } from 'lucide-react';
+import { ChevronDown, Download, ListFilter, Save, Settings, Trash2 } from 'lucide-react';
+import { isActiveFilter } from "~/engine/utils/filter";
 import { Button } from "~/common/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "~/common/components/ui/dialog";
 import { Input } from "~/common/components/ui/input";
@@ -149,6 +150,15 @@ const Visualization = () => {
     () => Object.keys(store.getState().chartConfigs).length,
     () => Object.keys(store.getState().chartConfigs).length,
   );
+  // 필터가 걸린 항목 목록 (예: "item-bar-1:2"). 패널 머리글의 필터 표시를 다시 그리기 위한 구독 —
+  // 문자열(원시값)이라 필터가 생기거나 없어질 때만 페이지가 다시 렌더됨
+  const readFilteredKey = () =>
+    Object.entries(store.getState().chartConfigs)
+      .map(([id, c]) => [id, (c.filters ?? []).filter(isActiveFilter).length] as const)
+      .filter(([, n]) => n > 0)
+      .map(([id, n]) => `${id}:${n}`)
+      .join(',');
+  useSyncExternalStore(store.subscribe, readFilteredKey, readFilteredKey);
 
   const [tables, setTables] = useState<TableNode[]>(() => {
     const firstMappedTable = Object.values(store.getState().mapping.sources).find((s) => s.tableId)?.tableId;
@@ -325,11 +335,28 @@ const Visualization = () => {
     };
 
     const iconButton = "inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
+    // 필터가 걸린 항목: 머리글에 표시 (누르면 필터 탭)
+    const activeFilters = (settings?.filters ?? []).filter(isActiveFilter).length;
+    if (activeFilters > 0) {
+      renderValues.buttons.push(
+        <button
+          key="filter"
+          type="button"
+          title={`필터 ${activeFilters}개 적용 중`}
+          aria-label={`필터 ${activeFilters}개 적용 중`}
+          className={`${iconButton} text-primary hover:text-primary`}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={() => openSettings({ id, componentType: "filter" })}
+        >
+          <ListFilter className="h-4 w-4" />
+        </button>,
+      );
+    }
     renderValues.buttons.push(
       <button
         key="settings"
         type="button"
-        title="설정 (데이터·표시·색상)"
+        title="설정 (데이터·필터·서식)"
         aria-label="설정"
         className={iconButton}
         onMouseDown={(e) => e.stopPropagation()}

@@ -32,8 +32,10 @@ export interface SlotEditorContext {
   table?: TableNode;
   /** 템플릿 역할 (템플릿으로 만든 아이템만) + 현재 연결된 컬럼 */
   roles: { key: string; label: string; type: string; column: string | null }[];
-  /** 현재 데이터로 해석한 결과 ([표시·색상] 탭의 항목별 색 목록용) */
+  /** 현재 데이터로 해석한 결과 ([서식] 탭의 항목별 색 목록, [필터] 탭의 사용 행 수) — 필터가 적용된 행 */
   resolved?: ResolveResult;
+  /** 시트의 원본 행 (필터 전) — [필터] 탭의 값 목록·전체 행 수 */
+  rows?: Record<string, string | number | null>[];
 }
 
 const encodeRef = (ref: FieldRef) => (isRoleRef(ref) ? `role:${ref.role}` : `col:${ref.column}`);

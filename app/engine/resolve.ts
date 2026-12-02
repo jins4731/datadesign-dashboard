@@ -20,6 +20,7 @@ import {
   type WidgetType,
 } from "./types/chart-config.types";
 import { createAxisChartOptions } from "./charts/axisChart";
+import { applyItemFilters } from "./utils/filter";
 import { createPieChartOptions } from "./charts/pieChart";
 import { createFunnelChartOptions } from "./charts/funnelChart";
 import { createCalendarChartOptions } from "./charts/calendarChart";
@@ -110,7 +111,12 @@ export function resolveItem(
   return {
     ok: true,
     table,
-    data: dataTable.data,
+    // 필터: 모든 차트·위젯이 같은 걸러진 행을 씀 (컬럼 참조는 매핑으로 해석)
+    // 시트에 없는 컬럼(이름이 바뀐 엑셀 등)을 가리키는 조건은 무시 — 차트가 통째로 비지 않도록
+    data: applyItemFilters(dataTable.data, settings.filters, (ref) => {
+      const column = resolveColumn(ref, source);
+      return column && columnTypes.has(column) ? column : null;
+    }),
     config: { dataMapping: { dimensions, measures }, options: settings.options, display: settings.display, style: settings.style },
   };
 }
