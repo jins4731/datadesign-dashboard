@@ -78,27 +78,30 @@ const ChartItem = ({ id, settings, resolved, openOption, crossFilter }: ItemProp
     crossFilter?.clear();
   };
 
+  // ECharts 클릭 처리. 최신 내용은 ref 로 읽고 onEvents 객체는 처음 것을 계속 넘김 —
+  // echarts-for-react 3.0.5 는 onEvents 가 바뀌면 새 함수를 등록하면서 옛 함수는 지우지 못해(감싼 함수로 등록하고 원래 함수로 해제),
+  // 렌더할 때마다 클릭 처리가 하나씩 쌓임 → 한 번 클릭에 여러 번 실행 (연동: 다른 조각을 누르면 교체 직후 해제되는 버그)
+  const clickRef = React.useRef<(params: any) => void>(() => {});
+  clickRef.current = (params: any) => {
+    const componentType = params.componentType;
+    // 데이터 클릭: 그 값으로 다른 차트 거르기 (차트끼리 연동). 걸 수 없는 차트는 설정 열기
+    if (
+      componentType === "series" &&
+      selectValue({ name: params.name, value: params.value, treePath: params.treePathInfo?.map((n: { name: string }) => n.name) })
+    ) {
+      return;
+    }
+    if (!["xAxis", "yAxis", "title", "series"].includes(componentType)) return;
+    openOption?.({ id, componentType });
+  };
+  const onEvents = React.useMemo(() => ({ click: (params: any) => clickRef.current(params) }), []);
+
   if (!resolved.ok || !option || !fitted) {
     return <MissingData id={id} resolved={resolved} openOption={openOption} />;
   }
   if (type === "map" && !mapReady) {
     return <div className="flex h-full items-center justify-center text-xs text-muted-foreground">지도를 불러오는 중…</div>;
   }
-
-  const onEvents = {
-    click: (params: any) => {
-      const componentType = params.componentType;
-      // 데이터 클릭: 그 값으로 다른 차트 거르기 (차트끼리 연동). 걸 수 없는 차트는 설정 열기
-      if (
-        componentType === "series" &&
-        selectValue({ name: params.name, value: params.value, treePath: params.treePathInfo?.map((n: { name: string }) => n.name) })
-      ) {
-        return;
-      }
-      if (!["xAxis", "yAxis", "title", "series"].includes(componentType)) return;
-      openOption?.({ id, componentType });
-    },
-  };
 
   return (
     <div ref={containerRef} className="w-full h-full relative overflow-hidden">
