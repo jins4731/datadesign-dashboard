@@ -37,12 +37,13 @@ export async function listDatasets(userId: string): Promise<DatasetMeta[]> {
         rowCount: datasets.rowCount,
         sizeBytes: datasets.sizeBytes,
         createdAt: datasets.createdAt,
+        updatedAt: datasets.updatedAt,
       })
       .from(datasets)
       .where(eq(datasets.userId, userId))
       .orderBy(desc(datasets.createdAt)),
     db
-      .select({ name: dashboards.name, ids: sql<string[] | null>`${dashboards.chartsJson}->'datasetIds'` })
+      .select({ id: dashboards.id, name: dashboards.name, ids: sql<string[] | null>`${dashboards.chartsJson}->'datasetIds'` })
       .from(dashboards)
       .where(eq(dashboards.userId, userId)),
   ]);
@@ -50,8 +51,32 @@ export async function listDatasets(userId: string): Promise<DatasetMeta[]> {
   return rows.map((r) => ({
     ...r,
     createdAt: r.createdAt.toISOString(),
-    usedBy: boards.filter((b) => Array.isArray(b.ids) && b.ids.includes(r.id)).map((b) => b.name),
+    updatedAt: r.updatedAt.toISOString(),
+    usedBy: boards.filter((b) => Array.isArray(b.ids) && b.ids.includes(r.id)).map((b) => ({ id: b.id, name: b.name })),
   }));
+}
+
+/**
+ * 새 엑셀로 바꾸기: 같은 데이터(id)의 컬럼·행을 통째로 교체 (본인 것만, 이전 내용은 남지 않음).
+ * 대시보드는 데이터 id + 컬럼 이름으로 찾으므로, 이 데이터를 쓰는 대시보드가 모두 새 내용으로 그려짐. 없으면 null
+ */
+export async function replaceDataset({
+  id, userId, fileName, columns, rowCount, rowsGz,
+}: {
+  id: string;
+  userId: string;
+  fileName: string | null;
+  columns: DatasetColumn[];
+  rowCount: number;
+  rowsGz: Buffer;
+}) {
+  if (rowsGz.byteLength > DATASET_MAX_BYTES) throw new Error('too-large');
+  const [row] = await db
+    .update(datasets)
+    .set({ fileName, columns, rowCount, sizeBytes: rowsGz.byteLength, rowsGz, updatedAt: new Date() })
+    .where(and(eq(datasets.id, id), eq(datasets.userId, userId)))
+    .returning({ id: datasets.id });
+  return row ?? null;
 }
 
 /** 압축된 행 데이터 (본인 것만). 없으면 null */
