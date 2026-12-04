@@ -15,6 +15,12 @@ export default [
     route("logout", "features/auth/pages/logout.tsx"),
   ]),
 
+  // 업로드 데이터 저장·삭제·불러오기 (화면 없는 API, 로그인 필요)
+  ...prefix("api/datasets", [
+    index("features/datasets/api/datasets.ts"),
+    route(":id", "features/datasets/api/dataset-rows.ts"),
+  ]),
+
   // 앱 화면 (로그인 필요, 사이드바 레이아웃)
   layout("features/app-shell/app-layout.tsx", [
     route("app", "features/home/pages/home.tsx"),

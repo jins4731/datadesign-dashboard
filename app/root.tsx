@@ -9,7 +9,9 @@ import {
 
 import type { Route } from "./+types/root";
 import "./app.css";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { loadDataset } from "./features/datasets/client";
+import type { DatasetMeta } from "./features/datasets/types";
 import type { AggregationType, SortType } from "./engine/types/aggregation.types";
 import { ChartRegistryProvider } from "./features/datavisualization/context/ChartRegistryProvider";
 import { getOptionalUser } from "./server/auth.server";
@@ -52,6 +54,10 @@ export interface RootOutletContext {
   addNode: ({ node }: { node: TableData }) => void;
   deleteNode: ({ id, label, children }: { id: string; label: string; children: any[] }) => void;
   dataTables: TableData[];
+  /** 저장된 데이터 중 아직 불러오지 않은 것을 불러와 dataTables 에 추가 (이미 있거나 불러오는 중이면 건너뜀) */
+  loadDatasets: (metas: DatasetMeta[]) => Promise<void>;
+  /** 임시 데이터(샘플·예전 저장본)를 저장한 뒤 새 id 의 데이터로 바꿈 */
+  replaceTable: (oldId: string, next: TableData) => void;
 }
 
 export interface ColumnNode {
@@ -74,10 +80,13 @@ export interface TableNode {
 export interface TableData {
   table: TableNode,
   data: any[];
+  /** 내 계정에 저장된 데이터면 그 id (= table.id). 없으면 이 탭에만 있는 임시 데이터 (샘플·예전 대시보드 저장본) */
+  datasetId?: string;
 }
 
 /**
- * 업로드 데이터(dataTables)는 DB 가 아닌 여기 메모리에 보관합니다.
+ * 화면에서 쓰는 데이터(dataTables)를 보관하는 곳. 업로드한 데이터는 내 계정(datasets 테이블)에 저장되고,
+ * 여기는 이번 탭에서 불러온 것의 캐시 (필요할 때 loadDatasets 로 불러옴). 샘플 데이터처럼 저장하지 않은 임시 데이터도 여기 있음.
  * 랜딩 ↔ 앱 화면을 클라이언트 이동하는 동안에도 유지되도록 레이아웃 라우트보다 위인 root 에 둡니다.
  */
 export default function App() {
@@ -118,7 +127,33 @@ export default function App() {
     }
   };
 
-  const context: RootOutletContext = { addNode, deleteNode, dataTables };
+  // 불러오는 중인 데이터 (같은 데이터를 두 번 받지 않도록)
+  const loading = useRef(new Map<string, Promise<void>>());
+  const loaded = useRef(new Set<string>());
+  loaded.current = new Set(dataTables.map((dt) => dt.table.id));
+
+  const loadDatasets = useCallback(async (metas: DatasetMeta[]) => {
+    const jobs = metas.map((meta) => {
+      if (loaded.current.has(meta.id)) return Promise.resolve();
+      const pending = loading.current.get(meta.id);
+      if (pending) return pending;
+      const job = loadDataset(meta)
+        .then((table) => {
+          loaded.current.add(meta.id);
+          setDataTables((prev) => (prev.some((dt) => dt.table.id === meta.id) ? prev : [...prev, table]));
+        })
+        .finally(() => loading.current.delete(meta.id));
+      loading.current.set(meta.id, job);
+      return job;
+    });
+    await Promise.all(jobs);
+  }, []);
+
+  const replaceTable = useCallback((oldId: string, next: TableData) => {
+    setDataTables((prev) => [...prev.filter((dt) => dt.table.id !== oldId && dt.table.id !== next.table.id), next]);
+  }, []);
+
+  const context: RootOutletContext = { addNode, deleteNode, dataTables, loadDatasets, replaceTable };
 
   return (
     <ChartRegistryProvider>

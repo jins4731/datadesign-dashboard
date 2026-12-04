@@ -13,7 +13,21 @@ import type { TableData } from "~/root";
 import type { ItemFilter } from "~/engine/utils/filter";
 import type { ChartConfigMap, DashboardInitial } from "../hook/useLayoutItems";
 
-/** dashboards.charts_json 저장 형태 (v2: 슬롯 + 매핑) */
+/**
+ * dashboards.charts_json 저장 형태 (v3): 데이터는 datasets 테이블에 따로 있고 여기엔 id 만.
+ * mapping.sources[*].tableId 가 곧 데이터 id
+ */
+export interface SavedChartsJsonV3 {
+  version: 3;
+  chartConfigs: ChartConfigMap;
+  mapping: DataMapping;
+  /** 이 대시보드가 쓰는 데이터 id (데이터 삭제 시 "사용 중" 확인에도 씀) */
+  datasetIds: string[];
+  templateId?: string;
+  dashboardFilters?: ItemFilter[];
+}
+
+/** 예전 저장 형태 (v2: 슬롯 + 매핑 + 데이터를 통째로 포함) */
 export interface SavedChartsJson {
   version: 2;
   chartConfigs: ChartConfigMap;
@@ -110,23 +124,62 @@ export function migrateDarkTextColors(options: EChartsOptions | undefined): ECha
   return next;
 }
 
-/** DB 에서 읽은 대시보드 → 화면 초기 상태 (v1 은 v2 로 변환, 다크 테마 글자색 교체) */
-export function loadSavedDashboard(layoutJson: unknown, chartsJson: unknown) {
-  const json = chartsJson as SavedChartsJson | LegacyChartsJson;
-  const saved = 'version' in json && json.version === 2 ? json : migrateLegacy(json as LegacyChartsJson);
-
-  const chartConfigs: ChartConfigMap = Object.fromEntries(
-    Object.entries(saved.chartConfigs).map(([id, settings]) => [
-      id,
-      { ...settings, options: migrateDarkTextColors(settings.options) },
-    ]),
+/** 다크 테마 시절 글자색 등 예전 옵션 정리 */
+function migrateConfigs(configs: ChartConfigMap): ChartConfigMap {
+  return Object.fromEntries(
+    Object.entries(configs).map(([id, settings]) => [id, { ...settings, options: migrateDarkTextColors(settings.options) }]),
   );
+}
 
+/**
+ * 예전 저장본(v1·v2)에 들어 있던 데이터 → 임시 데이터. id 를 시트 이름 대신 대시보드별로 겹치지 않게 바꿈
+ * (샘플 데이터 "주문 데이터" 등과 겹치지 않도록). 다음 저장 때 내 데이터로 저장되며 v3 로 바뀜
+ */
+function toLegacyTables(dashboardId: string, saved: SavedChartsJson) {
+  const idMap = new Map(saved.dataTables.map((dt) => [dt.table.id, `legacy:${dashboardId}:${dt.table.id}`]));
+  const tables: TableData[] = saved.dataTables.map((dt) => {
+    const id = idMap.get(dt.table.id)!;
+    return {
+      data: dt.data,
+      table: {
+        id,
+        label: dt.table.label,
+        children: dt.table.children.map((c) => ({ ...c, id: `${id}_${c.label}`, parentId: id })),
+      },
+    };
+  });
+  const mapping: DataMapping = {
+    ...saved.mapping,
+    sources: Object.fromEntries(
+      Object.entries(saved.mapping.sources).map(([key, src]) => [key, { ...src, tableId: (src.tableId && idMap.get(src.tableId)) || src.tableId }]),
+    ),
+  };
+  return { tables, mapping };
+}
+
+/**
+ * DB 에서 읽은 대시보드 → 화면 초기 상태 (다크 테마 글자색 교체 포함).
+ * v3: 데이터는 datasetIds 로 따로 불러옴 / v1·v2: 들어 있던 데이터를 임시 데이터(legacyTables)로
+ */
+export function loadSavedDashboard(dashboardId: string, layoutJson: unknown, chartsJson: unknown) {
+  const raw = chartsJson as SavedChartsJsonV3 | SavedChartsJson | LegacyChartsJson;
+  if ('version' in raw && raw.version === 3) {
+    const initial: DashboardInitial = {
+      layoutJson: layoutJson as IJsonModel,
+      chartConfigs: migrateConfigs(raw.chartConfigs),
+      mapping: raw.mapping,
+      dashboardFilters: raw.dashboardFilters ?? [],
+    };
+    return { initial, datasetIds: raw.datasetIds ?? [], legacyTables: [] as TableData[], templateId: raw.templateId };
+  }
+
+  const v2 = 'version' in raw && raw.version === 2 ? raw : migrateLegacy(raw as LegacyChartsJson);
+  const { tables, mapping } = toLegacyTables(dashboardId, v2);
   const initial: DashboardInitial = {
     layoutJson: layoutJson as IJsonModel,
-    chartConfigs,
-    mapping: saved.mapping,
-    dashboardFilters: saved.dashboardFilters ?? [],
+    chartConfigs: migrateConfigs(v2.chartConfigs),
+    mapping,
+    dashboardFilters: v2.dashboardFilters ?? [],
   };
-  return { initial, dataTables: saved.dataTables, templateId: saved.templateId };
+  return { initial, datasetIds: [] as string[], legacyTables: tables, templateId: v2.templateId };
 }

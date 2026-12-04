@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { useOutletContext, useSearchParams } from "react-router";
+import { useOutletContext, useRevalidator, useSearchParams } from "react-router";
+import { DatasetTooLargeError, formatBytes, saveDataset } from "~/features/datasets/client";
+import { DATASET_MAX_BYTES } from "~/features/datasets/types";
 import { CircleCheck, Table2 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~/common/components/ui/table";
 import { Button } from "~/common/components/ui/button";
@@ -42,6 +44,9 @@ const ExcelDataTable = ({ sheetData }: { sheetData: SheetData[] }) => {
   const [index, setIndex] = useState(0);
   const [settingsBySheet, setSettingsBySheet] = useState<Record<number, SheetSettings>>({});
   const [addedSheet, setAddedSheet] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const revalidator = useRevalidator();
   const [searchParams] = useSearchParams();
   const page = Number(searchParams.get("page") ?? 1);
   const { addNode } = useOutletContext<{ addNode: ({ node }: { node: TableData }) => void }>();
@@ -51,7 +56,11 @@ const ExcelDataTable = ({ sheetData }: { sheetData: SheetData[] }) => {
     setIndex(0);
     setSettingsBySheet({});
     setAddedSheet(null);
+    setSaveError(null);
   }, [sheetData]);
+
+  // 읽기 설정을 바꾸면 다시 저장할 수 있게 (같은 설정으로 두 번 저장하는 실수 방지)
+  useEffect(() => setAddedSheet(null), [settingsBySheet]);
 
   const sheet = sheetData[index];
   const settings = settingsBySheet[index] ?? EMPTY_SETTINGS;
@@ -91,8 +100,9 @@ const ExcelDataTable = ({ sheetData }: { sheetData: SheetData[] }) => {
       overrides: { ...prev.overrides, [key]: { ...prev.overrides[key], ...patch } },
     }));
 
-  const onAdd = () => {
-    if (!sheet || !normalized) return;
+  /** 내 계정에 저장 (행은 브라우저에서 압축해 보냄) → 저장된 id 로 이 탭에서도 바로 사용 */
+  const onAdd = async () => {
+    if (!sheet || !normalized || saving) return;
     const { sheetName } = sheet;
     const selected = columns.filter((c) => c.checked);
 
@@ -107,8 +117,22 @@ const ExcelDataTable = ({ sheetData }: { sheetData: SheetData[] }) => {
         icon: <Table2 size={16} />,
       })),
     };
-    addNode({ node: { table, data: convertRows(normalized, selected) } });
-    setAddedSheet(sheetName);
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const saved = await saveDataset({ table, data: convertRows(normalized, selected) });
+      addNode({ node: saved });
+      setAddedSheet(sheetName);
+      revalidator.revalidate(); // 사이드바 "올린 데이터" 목록 갱신
+    } catch (error) {
+      setSaveError(
+        error instanceof DatasetTooLargeError
+          ? `데이터가 너무 큽니다 (압축 ${formatBytes(error.sizeBytes)} / 최대 ${formatBytes(DATASET_MAX_BYTES)}). 쓰지 않는 컬럼을 빼거나 기간을 나눠 올려 주세요.`
+          : "저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (!sheet || !normalized) return null;
@@ -131,14 +155,21 @@ const ExcelDataTable = ({ sheetData }: { sheetData: SheetData[] }) => {
         </div>
 
         <div className="flex items-center gap-3">
-          {addedSheet === sheet.sheetName && (
-            <span className="flex items-center gap-1 text-xs text-emerald-500">
-              <CircleCheck className="h-3.5 w-3.5" /> 추가됨
+          {saveError ? (
+            <span role="alert" className="max-w-md text-xs text-destructive">{saveError}</span>
+          ) : addedSheet === sheet.sheetName ? (
+            <span className="flex items-center gap-1 text-xs text-emerald-600">
+              <CircleCheck className="h-3.5 w-3.5" /> 내 데이터에 저장됨
             </span>
-          )}
-          <Button onClick={onAdd} className="gap-2" disabled={!columns.some((c) => c.checked) || rows.length === 0}>
+          ) : null}
+          <Button
+            onClick={onAdd}
+            className="gap-2"
+            disabled={saving || addedSheet === sheet.sheetName || !columns.some((c) => c.checked) || rows.length === 0}
+            title="이 시트를 내 계정에 저장합니다. 사이드바 '올린 데이터'에서 언제든 삭제할 수 있습니다."
+          >
             <Table2 size={16} />
-            데이터 테이블 추가
+            {saving ? "저장 중…" : "내 데이터에 저장"}
           </Button>
         </div>
       </div>

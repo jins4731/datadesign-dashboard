@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BarChart, ChevronsUpDown, Home, LayoutTemplate, LogOut, Sheet, Upload, X } from "lucide-react";
-import { Link, useLocation, useSubmit } from "react-router";
+import { Link, useFetcher, useLocation, useSubmit } from "react-router";
 import { Button } from "~/common/components/ui/button";
 import {
   Dialog,
@@ -31,6 +31,19 @@ import {
   SidebarMenuItem,
 } from "~/common/components/ui/sidebar";
 import type { TableData } from "~/root";
+import type { DatasetMeta } from "~/features/datasets/types";
+
+/** 사이드바 "올린 데이터" 한 줄: 내 계정에 저장된 데이터 또는 이 탭에만 있는 임시 데이터(샘플 등) */
+interface DataRow {
+  id: string;
+  label: string;
+  rowCount: number;
+  columnCount: number;
+  saved: boolean;
+  /** 이 데이터를 쓰는 저장된 대시보드 */
+  usedBy: string[];
+  children: unknown[];
+}
 
 const NAV_ITEMS = [
   { title: "홈", url: "/app", icon: Home },
@@ -48,21 +61,62 @@ const isActivePath = (pathname: string, url: string) => pathname === url || path
  */
 export function AppSidebar({
   email,
+  datasets,
   dataTables,
   deleteNode,
 }: {
   email: string;
+  /** 내 계정에 저장된 데이터 */
+  datasets: DatasetMeta[];
+  /** 이 탭에서 쓰는 데이터 (저장된 것 중 불러온 것 + 임시 데이터) */
   dataTables: TableData[];
   deleteNode: (node: { id: string; label: string; children: any[] }) => void;
 }) {
   const { pathname } = useLocation();
   const submit = useSubmit();
-  const [confirmDelete, setConfirmDelete] = useState<TableData | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<DataRow | null>(null);
+  const deleteFetcher = useFetcher<{ ok: boolean; id?: string }>();
+  const deleting = deleteFetcher.state !== "idle";
 
-  const removeSheet = () => {
+  const rows: DataRow[] = [
+    ...datasets.map((d) => ({
+      id: d.id,
+      label: d.name,
+      rowCount: d.rowCount,
+      columnCount: d.columns.length,
+      saved: true,
+      usedBy: d.usedBy,
+      children: d.columns,
+    })),
+    // 저장하지 않은 임시 데이터 (샘플 데이터·예전 대시보드 저장본)
+    ...dataTables
+      .filter((dt) => !dt.datasetId && !datasets.some((d) => d.id === dt.table.id))
+      .map((dt) => ({
+        id: dt.table.id,
+        label: dt.table.label,
+        rowCount: dt.data.length,
+        columnCount: dt.table.children.length,
+        saved: false,
+        usedBy: [],
+        children: dt.table.children,
+      })),
+  ];
+
+  // 저장된 데이터 삭제가 끝나면 이 탭의 캐시에서도 빼고 창 닫기 (목록은 레이아웃 로더가 다시 불러옴)
+  useEffect(() => {
+    if (deleteFetcher.state !== "idle" || !deleteFetcher.data?.ok || !deleteFetcher.data.id) return;
+    const id = deleteFetcher.data.id;
+    deleteNode({ id, label: "", children: [id] });
+    setConfirmDelete((current) => (current?.id === id ? null : current));
+  }, [deleteFetcher.state, deleteFetcher.data]);
+
+  const removeData = () => {
     if (!confirmDelete) return;
-    const { table } = confirmDelete;
-    deleteNode({ id: table.id, label: table.label, children: table.children });
+    if (confirmDelete.saved) {
+      deleteFetcher.submit({ intent: "delete", id: confirmDelete.id }, { method: "post", action: "/api/datasets" });
+      return;
+    }
+    deleteNode({ id: confirmDelete.id, label: confirmDelete.label, children: confirmDelete.children as any[] });
     setConfirmDelete(null);
   };
 
@@ -86,11 +140,11 @@ export function AppSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {/* 올린 데이터: 메모리에만 있으므로(새로고침하면 사라짐) 지금 무엇이 있는지 보여 줌. 아이콘 줄에서는 숨김 */}
+        {/* 올린 데이터: 내 계정에 저장된 데이터 + 이 탭에만 있는 임시 데이터. 아이콘 줄에서는 숨김 */}
         <SidebarGroup className="group-data-[collapsible=icon]:hidden">
           <SidebarGroupLabel>올린 데이터</SidebarGroupLabel>
           <SidebarGroupContent>
-            {dataTables.length === 0 ? (
+            {rows.length === 0 ? (
               <p className="px-2 py-1 text-xs leading-relaxed text-muted-foreground">
                 아직 없습니다.{" "}
                 <Link to="/fileupload" className="font-medium text-foreground underline-offset-2 hover:underline">
@@ -100,34 +154,37 @@ export function AppSidebar({
             ) : (
               <>
                 <SidebarMenu>
-                  {dataTables.map((dt) => (
-                    <SidebarMenuItem key={dt.table.id}>
+                  {rows.map((row) => (
+                    <SidebarMenuItem key={row.id}>
                       {/* 누르는 동작이 없는 정보 줄이라 버튼이 아닌 div 로 (모양만 메뉴와 맞춤) */}
                       <SidebarMenuButton asChild className="h-auto cursor-default py-1.5 hover:bg-transparent active:bg-transparent">
                         <div>
                           <Sheet className="text-muted-foreground" />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm">{dt.table.label}</span>
+                            <span className="block truncate text-sm">{row.label}</span>
                             <span className="block text-xs text-muted-foreground">
-                              {dt.data.length.toLocaleString("ko-KR")}행 · {dt.table.children.length}열
+                              {row.rowCount.toLocaleString("ko-KR")}행 · {row.columnCount}열
+                              {!row.saved && <span className="ml-1 text-amber-700">· 임시</span>}
                             </span>
                           </span>
                         </div>
                       </SidebarMenuButton>
                       <SidebarMenuAction
                         showOnHover
-                        aria-label={`${dt.table.label} 데이터 삭제`}
+                        aria-label={`${row.label} 데이터 삭제`}
                         title="데이터 삭제"
-                        onClick={() => setConfirmDelete(dt)}
+                        onClick={() => setConfirmDelete(row)}
                       >
                         <X />
                       </SidebarMenuAction>
                     </SidebarMenuItem>
                   ))}
                 </SidebarMenu>
-                <p className="px-2 pt-1 text-[11px] leading-relaxed text-muted-foreground">
-                  새로고침하면 사라집니다. 대시보드를 저장하면 데이터도 함께 저장됩니다.
-                </p>
+                {rows.some((r) => !r.saved) && (
+                  <p className="px-2 pt-1 text-[11px] leading-relaxed text-muted-foreground">
+                    임시 데이터는 새로고침하면 사라집니다. 대시보드를 저장하면 함께 저장됩니다.
+                  </p>
+                )}
               </>
             )}
           </SidebarGroupContent>
@@ -166,18 +223,28 @@ export function AppSidebar({
       <Dialog open={confirmDelete !== null} onOpenChange={(open) => !open && setConfirmDelete(null)}>
         <DialogContent className="rounded-xl sm:max-w-[400px]">
           <DialogHeader>
-            <DialogTitle>"{confirmDelete?.table.label}" 데이터를 삭제할까요?</DialogTitle>
+            <DialogTitle>"{confirmDelete?.label}" 데이터를 삭제할까요?</DialogTitle>
             <DialogDescription>
-              다시 쓰려면 엑셀을 다시 올려야 합니다. 지금 열려 있는 저장하지 않은 대시보드에서 이 데이터를 쓰는 항목은 비게
-              됩니다. 저장된 대시보드에는 영향이 없습니다.
+              {confirmDelete?.saved
+                ? "내 계정에서 지워지며 되돌릴 수 없습니다. 다시 쓰려면 엑셀을 다시 올려야 합니다."
+                : "이 탭에만 있는 임시 데이터입니다. 지금 열려 있는 저장하지 않은 대시보드에서 이 데이터를 쓰는 항목은 비게 됩니다."}
             </DialogDescription>
           </DialogHeader>
+          {confirmDelete?.saved && confirmDelete.usedBy.length > 0 && (
+            <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              저장된 대시보드 {confirmDelete.usedBy.length}개에서 사용 중입니다 ({confirmDelete.usedBy.slice(0, 3).map((n) => `"${n}"`).join(", ")}
+              {confirmDelete.usedBy.length > 3 && ` 외 ${confirmDelete.usedBy.length - 3}개`}). 삭제하면 그 대시보드의 항목이 비어 보입니다.
+            </p>
+          )}
+          {deleteFetcher.data && !deleteFetcher.data.ok && !deleting && (
+            <p className="text-sm text-destructive">삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.</p>
+          )}
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setConfirmDelete(null)}>
+            <Button variant="ghost" onClick={() => setConfirmDelete(null)} disabled={deleting}>
               취소
             </Button>
-            <Button variant="destructive" onClick={removeSheet}>
-              삭제
+            <Button variant="destructive" onClick={removeData} disabled={deleting}>
+              {deleting ? "삭제 중…" : "삭제"}
             </Button>
           </DialogFooter>
         </DialogContent>
