@@ -130,7 +130,8 @@ export function useLayoutItems(initial: DashboardInitial | undefined, dataTables
 
   /** 아이템 설정 통째로 바꾸기 (설정 패널 "취소" 때 연 시점 상태로 되돌림 — 병합하면 새로 생긴 키가 남으므로) */
   const replaceItemConfig = (id: string, config: ChartSettings) => {
-    setChartConfigs((prev) => (prev[id] ? { ...prev, [id]: config } : prev));
+    // 이미 같은 객체면 그대로 (바꾼 것 없이 취소했을 때 "저장되지 않은 변경"이 생기지 않도록)
+    setChartConfigs((prev) => (prev[id] && prev[id] !== config ? { ...prev, [id]: config } : prev));
   };
 
   /** 대시보드 전체 필터 바꾸기 (모든 항목이 다시 계산되는 것이 맞는 변경) */

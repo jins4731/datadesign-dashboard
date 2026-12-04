@@ -35,7 +35,7 @@ import type { TemplateSelection } from "~/features/templates/types";
 import { SettingsPanelContainer } from "../items/components/settings/settingsPanelContainer";
 import { DashboardFilterPanel } from "../items/components/dashboardFilterPanel";
 import { ItemContainer } from "../items/components/itemContainer";
-import { DashboardStoreContext } from "../items/store/dashboardStore";
+import { DashboardStoreContext, type DashboardState } from "../items/store/dashboardStore";
 import { targetFromOption, type SettingsDraft, type SettingsTabKey } from "../items/components/settings/settingsRegistry";
 import { useSidebar } from "~/common/components/ui/sidebar";
 import { ChartRegistryContext } from "~/features/datavisualization/context/ChartRegistryContext";
@@ -182,7 +182,19 @@ const Visualization = () => {
   // 항목 설정 패널 (오른쪽). 편집은 즉시 반영, 취소하면 연 시점 상태(스냅샷)로 되돌림
   const [settingsTarget, setSettingsTarget] = useState<{ id: string; focus?: { key: string; nonce: number } } | null>(null);
   const [settingsTab, setSettingsTab] = useState<SettingsTabKey>('data');
-  const settingsSnapshot = useRef<{ id: string; config: ChartSettings } | null>(null);
+  /**
+   * 설정 패널을 연 시점: 그 항목 설정 + "취소"로 저장 상태까지 되돌리기 위한 정보
+   * (연 뒤 다른 변경이 없었다면 취소 후 "저장되지 않은 변경" 표시도 연 시점으로)
+   */
+  const settingsSnapshot = useRef<{
+    id: string;
+    config: ChartSettings;
+    state: DashboardState;
+    version: number;
+    layoutChanges: number;
+  } | null>(null);
+  // 제목 변경 외의 레이아웃 변경 수 (설정 패널을 연 동안 패널을 옮겼는지 확인용)
+  const layoutChanges = useRef(0);
   const headerSlot = useHeaderSlot();
 
   // 패널을 끌어 옮기거나 나누면 flexlayout 이 모델을 직접 바꾸므로, 그때마다 캔버스 최소 크기를 다시 계산
@@ -264,7 +276,9 @@ const Visualization = () => {
     if (tab) setSettingsTab(tab);
     if (settingsSnapshot.current?.id !== option.id) {
       const current = getItem(option.id);
-      settingsSnapshot.current = current ? { id: option.id, config: current } : null;
+      settingsSnapshot.current = current
+        ? { id: option.id, config: current, state: store.getState(), version: changeVersion.current, layoutChanges: layoutChanges.current }
+        : null;
     }
     setFilterPanelOpen(false);
     setSettingsTarget({ id: option.id, focus: section ? { key: section, nonce: Date.now() } : undefined });
@@ -298,6 +312,21 @@ const Visualization = () => {
       const title = snapshot.config.options?.title?.text;
       if (title !== undefined && title !== current.options?.title?.text) {
         model.doAction(Actions.renameTab(snapshot.id, title));
+      }
+      // 연 뒤 이 항목 말고는 바뀐 것이 없으면(다른 항목·매핑·저장 대상 필터·패널 배치) 변경 번호도 연 시점으로 —
+      // 아무것도 안 바꾼 것과 같으므로 "저장되지 않은 변경"이 남지 않음 (그 사이 저장했다면 저장본과 달라졌으니 남음)
+      const now = store.getState();
+      const otherItemsSame =
+        Object.keys(now.chartConfigs).length === Object.keys(snapshot.state.chartConfigs).length &&
+        Object.entries(now.chartConfigs).every(([id, c]) => c === snapshot.state.chartConfigs[id]);
+      if (
+        otherItemsSame &&
+        now.mapping === snapshot.state.mapping &&
+        sameSavedFilters(now.dashboardFilters, snapshot.state.dashboardFilters) &&
+        layoutChanges.current === snapshot.layoutChanges
+      ) {
+        changeVersion.current = snapshot.version;
+        setDirty(changeVersion.current !== savedVersion.current);
       }
     }
     closeSettings();
@@ -662,6 +691,7 @@ const Visualization = () => {
               if (!VIEW_ONLY_ACTIONS.has(layoutAction.type) && layoutAction.type !== Actions.RENAME_TAB) setLayoutVersion((v) => v + 1);
               // 탭 선택·최대화처럼 내용이 바뀌지 않는 동작은 "저장되지 않은 변경" 으로 치지 않음
               if (!VIEW_ONLY_ACTIONS.has(layoutAction.type)) markChanged();
+              if (!VIEW_ONLY_ACTIONS.has(layoutAction.type) && layoutAction.type !== Actions.RENAME_TAB) layoutChanges.current += 1;
             }}
           />
           {itemCount === 0 && (
