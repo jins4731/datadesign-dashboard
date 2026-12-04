@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { AppOutletContext } from "~/features/app-shell/app-layout";
 import { data, Link, useNavigate, useOutletContext } from "react-router";
 import { ArrowLeft, Check, FileDown, Sparkles, TriangleAlert } from "lucide-react";
 import { Button } from "~/common/components/ui/button";
@@ -37,7 +38,37 @@ export function meta({ data }: Route.MetaArgs) {
   return [{ title: `${template ? `${template.name} · ` : ""}데이터 연결 · Sheetboard` }];
 }
 
-const TemplateMappingPage = ({ loaderData }: Route.ComponentProps) => {
+/**
+ * 시트·컬럼을 고르려면 내 데이터의 컬럼과 행(미리보기)이 필요하므로, 화면을 열 때 내 데이터를 모두 불러온 뒤 그림
+ * (자동 매핑은 처음 그릴 때 한 번 계산하므로 불러오기가 끝난 다음에 그려야 함)
+ */
+const TemplateMappingPage = (props: Route.ComponentProps) => {
+  const { dataTables, datasets, loadDatasets } = useOutletContext<AppOutletContext>();
+  const [ready, setReady] = useState(() => datasets.every((d) => dataTables.some((dt) => dt.table.id === d.id)));
+  const [loadError, setLoadError] = useState(false);
+  useEffect(() => {
+    if (ready) return;
+    loadDatasets(datasets)
+      .catch(() => setLoadError(true))
+      .finally(() => setReady(true));
+  }, []);
+
+  if (!ready) {
+    return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">내 데이터를 불러오는 중…</div>;
+  }
+  return (
+    <>
+      {loadError && (
+        <p role="alert" className="mb-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          일부 데이터를 불러오지 못했습니다. 새로고침하면 다시 시도합니다.
+        </p>
+      )}
+      <TemplateMapping {...props} />
+    </>
+  );
+};
+
+const TemplateMapping = ({ loaderData }: Route.ComponentProps) => {
   const template = getTemplate(loaderData.templateId)!;
   const { dataTables } = useOutletContext<{ dataTables: TableData[] }>();
   const navigate = useNavigate();

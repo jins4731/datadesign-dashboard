@@ -1,4 +1,5 @@
 import { Link, useOutletContext } from "react-router";
+import type { AppOutletContext } from "~/features/app-shell/app-layout";
 import { ArrowRight, Database, FileDown, Upload } from "lucide-react";
 import { Button } from "~/common/components/ui/button";
 import { requireUser } from "~/server/auth.server";
@@ -18,8 +19,10 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 const TemplateGallery = () => {
-  const { dataTables } = useOutletContext<{ dataTables: TableData[] }>();
-  const hasData = dataTables.length > 0;
+  const { dataTables, datasets } = useOutletContext<AppOutletContext>();
+  // 내 데이터 + 이 탭의 임시 데이터(샘플 등)
+  const dataCount = datasets.length + dataTables.filter((dt) => !datasets.some((d) => d.id === dt.table.id)).length;
+  const hasData = dataCount > 0;
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto p-2">
@@ -32,7 +35,7 @@ const TemplateGallery = () => {
         </div>
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Database className="h-3.5 w-3.5" />
-          업로드된 데이터셋 {dataTables.length}개
+          내 데이터 {dataCount}개
         </span>
       </div>
 

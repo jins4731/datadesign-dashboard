@@ -9,7 +9,9 @@ import { Action, Actions, BorderNode, Layout, TabSetNode, type ITabSetRenderValu
 import "flexlayout-react/style/light.css";
 import "./visualization.css";
 import ItemGroup from '../items/components/common/itemGroup';
-import { loadSavedDashboard, type SavedChartsJson } from "../items/utils/savedDashboard";
+import { loadSavedDashboard, type SavedChartsJsonV3 } from "../items/utils/savedDashboard";
+import type { AppOutletContext } from "~/features/app-shell/app-layout";
+import { DatasetTooLargeError, saveDataset, toTableNode } from "~/features/datasets/client";
 import { ChevronDown, Download, ListFilter, Save, Settings, Trash2 } from 'lucide-react';
 import { isActiveFilter, savedFilters, sameSavedFilters } from "~/engine/utils/filter";
 import { isActiveResultFilter } from "~/engine/utils/resultFilter";
@@ -126,27 +128,44 @@ export async function action({ request }: Route.ActionArgs): Promise<SaveResult>
 
 const Visualization = () => {
   const { dashboard } = useLoaderData<typeof loader>();
-  const { dataTables: contextDataTables } = useOutletContext<{ dataTables: TableData[] }>();
+  const { dataTables, datasets, loadDatasets, addNode, deleteNode, replaceTable } = useOutletContext<AppOutletContext>();
   const registry = useContext(ChartRegistryContext);
   const location = useLocation();
 
   // 초기 상태는 마운트 시 한 번만 계산 (저장된 대시보드 > 템플릿 선택 > 빈 대시보드)
   const [boot] = useState(() => {
     if (dashboard) {
-      return loadSavedDashboard(dashboard.layoutJson, dashboard.chartsJson);
+      return loadSavedDashboard(dashboard.id, dashboard.layoutJson, dashboard.chartsJson);
     }
     const selection = (location.state as { template?: TemplateSelection } | null)?.template;
     const template = getTemplate(selection?.templateId);
     if (template && selection) {
-      const { initial } = instantiateTemplate(template, selection.mapping, contextDataTables, selection.params);
-      return { initial, dataTables: undefined, templateId: template.id };
+      const { initial } = instantiateTemplate(template, selection.mapping, dataTables, selection.params);
+      return { initial, datasetIds: [] as string[], legacyTables: [] as TableData[], templateId: template.id };
     }
-    return { initial: undefined, dataTables: undefined, templateId: undefined };
+    return { initial: undefined, datasetIds: [] as string[], legacyTables: [] as TableData[], templateId: undefined };
   });
-
-  // 저장된 대시보드는 저장 당시 데이터를, 아니면 업로드된 데이터를 사용
-  const dataTables: TableData[] = boot.dataTables ?? contextDataTables;
   const template = getTemplate(boot.templateId);
+
+  // 데이터 준비: 저장된 대시보드(v3)는 쓰는 데이터를 내 데이터에서 불러오고, 예전 저장본(v1·v2)은 들어 있던 데이터를 임시 데이터로.
+  // 불러오는 동안 항목은 "연결된 데이터 시트가 없습니다" 대신 위의 안내가 덮음
+  const [dataLoading, setDataLoading] = useState(boot.datasetIds.length > 0);
+  const [dataLoadError, setDataLoadError] = useState<string | null>(null);
+  useEffect(() => {
+    for (const node of boot.legacyTables) addNode({ node });
+    // 예전 저장본의 임시 데이터는 이 대시보드에서만 의미가 있으므로 나가면 정리 (저장했다면 이미 새 id 의 내 데이터로 바뀜)
+    const cleanup = () => {
+      for (const { table } of boot.legacyTables) deleteNode({ id: table.id, label: table.label, children: table.children });
+    };
+    if (boot.datasetIds.length === 0) return cleanup;
+    const metas = datasets.filter((d) => boot.datasetIds.includes(d.id));
+    loadDatasets(metas)
+      .catch(() => setDataLoadError('데이터를 불러오지 못했습니다. 새로고침해 주세요.'))
+      .finally(() => setDataLoading(false));
+    return cleanup;
+  }, []);
+  // 저장된 대시보드가 쓰던 데이터 중 내 데이터에서 지워진 것
+  const missingDatasets = boot.datasetIds.filter((id) => !datasets.some((d) => d.id === id)).length;
 
   // 아이템 설정·매핑은 저장소(store)에 있음 — 이 페이지는 항목 편집 때 다시 렌더되지 않고,
   // 필요한 값만 useDashboard 로 구독하거나(항목 수) 쓸 때 store.getState() 로 읽음
@@ -175,10 +194,18 @@ const Visualization = () => {
   const [pickedTableId, setPickedTableId] = useState<string | null | undefined>(
     () => Object.values(store.getState().mapping.sources).find((s) => s.tableId)?.tableId,
   );
+  // 고를 수 있는 데이터: 내 데이터 전체(아직 안 불러온 것 포함 — 컬럼 정보는 목록에 있음) + 이 탭의 임시 데이터
+  const allTables = useMemo<TableNode[]>(
+    () => [
+      ...datasets.map((d) => toTableNode(d.id, d.name, d.columns)),
+      ...dataTables.filter((dt) => !datasets.some((d) => d.id === dt.table.id)).map((dt) => dt.table),
+    ],
+    [datasets, dataTables],
+  );
   const tables = useMemo<TableNode[]>(() => {
-    const selectedId = dataTables.some((dt) => dt.table.id === pickedTableId) ? pickedTableId : dataTables[0]?.table.id;
-    return dataTables.map((dt) => ({ ...dt.table, isSelected: dt.table.id === selectedId }));
-  }, [dataTables, pickedTableId]);
+    const selectedId = allTables.some((t) => t.id === pickedTableId) ? pickedTableId : allTables[0]?.id;
+    return allTables.map((t) => ({ ...t, isSelected: t.id === selectedId }));
+  }, [allTables, pickedTableId]);
   // 항목 설정 패널 (오른쪽). 편집은 즉시 반영, 취소하면 연 시점 상태(스냅샷)로 되돌림
   const [settingsTarget, setSettingsTarget] = useState<{ id: string; focus?: { key: string; nonce: number } } | null>(null);
   const [settingsTab, setSettingsTab] = useState<SettingsTabKey>('data');
@@ -257,10 +284,17 @@ const Visualization = () => {
       last = next;
     });
   }, [store]);
-  const saving = saveFetcher.state !== 'idle';
+  // 임시 데이터를 내 데이터로 저장하는 중 (대시보드 저장 직전)
+  const [persisting, setPersisting] = useState(false);
+  const saving = saveFetcher.state !== 'idle' || persisting;
 
   const selectedTableId = tables.find((t) => t.isSelected)?.id;
-  const selectedTable = dataTables.find((dt) => dt.table.id === selectedTableId)?.table;
+  const selectedTable = allTables.find((t) => t.id === selectedTableId);
+
+  useEffect(() => {
+    const meta = datasets.find((d) => d.id === selectedTableId);
+    if (meta) loadDatasets([meta]).catch(() => undefined);
+  }, [selectedTableId]);
 
   const getItem = (id: string) => store.getState().chartConfigs[id];
 
@@ -338,8 +372,11 @@ const Visualization = () => {
     setFilterPanelOpen(!filterPanelOpen);
   };
 
+  /** 새 항목에 쓸 데이터 고르기. 아직 불러오지 않은 내 데이터면 이때 불러옴 */
   const selectTable = (id: string) => {
     setPickedTableId(id);
+    const meta = datasets.find((d) => d.id === id);
+    if (meta) loadDatasets([meta]).catch(() => setDataLoadError('데이터를 불러오지 못했습니다. 새로고침해 주세요.'));
   };
 
   // 각 패널은 ItemContainer 가 자기 설정만 구독해 그림 (다른 항목이 바뀌어도 다시 그리지 않음)
@@ -443,15 +480,56 @@ const Visualization = () => {
     }
   };
 
-  const submitSave = (intent: SaveIntent, name: string) => {
+  /**
+   * 대시보드가 쓰는 임시 데이터(샘플·예전 저장본)를 먼저 내 데이터로 저장하고 매핑을 새 id 로 바꿈.
+   * 저장한 대시보드에는 데이터 id 만 남기기 위해 (v3)
+   */
+  const persistTempTables = async () => {
+    const { mapping } = store.getState();
+    const usedIds = new Set(Object.values(mapping.sources).map((src) => src.tableId).filter((id): id is string => Boolean(id)));
+    const temps = dataTables.filter((dt) => usedIds.has(dt.table.id) && !dt.datasetId && !datasets.some((d) => d.id === dt.table.id));
+    if (temps.length === 0) return;
+    const renamed = new Map<string, string>();
+    for (const temp of temps) {
+      const saved = await saveDataset(temp);
+      renamed.set(temp.table.id, saved.table.id);
+      replaceTable(temp.table.id, saved);
+    }
+    store.setState((prev) => ({
+      ...prev,
+      mapping: {
+        ...prev.mapping,
+        sources: Object.fromEntries(
+          Object.entries(prev.mapping.sources).map(([key, src]) => [key, { ...src, tableId: (src.tableId && renamed.get(src.tableId)) || src.tableId }]),
+        ),
+      },
+    }));
+  };
+
+  const submitSave = async (intent: SaveIntent, name: string) => {
     setSaveError(null);
     if (intent === 'rename') {
       saveFetcher.submit({ intent, name, dashboardId: savedId ?? '' }, { method: 'post' });
       return;
     }
+    try {
+      setPersisting(true);
+      await persistTempTables();
+    } catch (error) {
+      setSaveError(
+        error instanceof DatasetTooLargeError
+          ? '데이터가 너무 커서 저장하지 못했습니다. 쓰지 않는 컬럼을 빼고 다시 올려 주세요.'
+          : '데이터를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+      );
+      leaveAfterSave.current = false;
+      return;
+    } finally {
+      setPersisting(false);
+    }
     submittedVersion.current = changeVersion.current;
     // 저장 시점의 상태를 저장소에서 한 번 읽음 (이 페이지는 항목 편집을 구독하지 않음)
     const { chartConfigs, mapping, dashboardFilters } = store.getState();
+    const datasetIds = [...new Set(Object.values(mapping.sources).map((src) => src.tableId).filter((id): id is string => Boolean(id)))];
     saveFetcher.submit(
       {
         intent,
@@ -459,13 +537,13 @@ const Visualization = () => {
         dashboardId: intent === 'update' ? savedId ?? '' : '',
         layoutJson: JSON.stringify(model.toJson()),
         chartsJson: JSON.stringify({
-          version: 2,
+          version: 3,
           chartConfigs,
           mapping,
-          dataTables,
+          datasetIds,
           templateId: boot.templateId,
           dashboardFilters: savedFilters(dashboardFilters),
-        } satisfies SavedChartsJson),
+        } satisfies SavedChartsJsonV3),
       },
       { method: 'post' }
     );
@@ -705,8 +783,19 @@ const Visualization = () => {
               </div>
             </div>
           )}
+          {/* 저장된 대시보드의 데이터를 내 데이터에서 불러오는 중 */}
+          {dataLoading && itemCount > 0 && (
+            <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/70 text-sm text-muted-foreground">
+              데이터를 불러오는 중…
+            </div>
+          )}
         </div>
       </div>
+      {(dataLoadError || missingDatasets > 0) && (
+        <p role="alert" className="pointer-events-none fixed bottom-4 left-1/2 z-30 -translate-x-1/2 rounded-md border bg-background px-3 py-2 text-xs text-destructive shadow-sm">
+          {dataLoadError ?? `이 대시보드가 쓰던 데이터 ${missingDatasets}개가 내 데이터에서 삭제되어 해당 항목이 비어 있습니다.`}
+        </p>
+      )}
 
       {/* 항목 설정 패널: 캔버스 오른쪽에 붙어 차트를 가리지 않음 (좁은 화면에서는 전체 덮개) */}
       {settingsTarget && (
