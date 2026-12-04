@@ -4,6 +4,8 @@ import type { ActiveOption } from "../../pages/visualization";
 import { useDashboard, useDashboardStore } from "../store/dashboardStore";
 import { isActiveFilter, type ItemFilter } from "~/engine/utils/filter";
 import { ITEM_COMPONENTS } from "./itemRegistry";
+import { EmptyByFilter } from "./widgets/emptyByFilter";
+import type { EmptyCause } from "~/engine/resolve";
 
 /**
  * 대시보드 패널 하나: 저장소에서 "자기 설정"과 공통 매핑·데이터만 구독해 해석(resolveItem)한 뒤 항목 컴포넌트에 넘김.
@@ -54,7 +56,35 @@ export const ItemContainer = memo(function ItemContainer({
   );
   const crossFilter = useMemo(() => ({ selected: own?.label, toggle, clear }), [own?.label, toggle, clear]);
 
+  /** 0행 경고에서 원인 조건 하나 해제 (항목 필터는 이 항목 설정에서, 대시보드 필터는 목록에서) */
+  const removeCause = useCallback(
+    (cause: EmptyCause) =>
+      store.setState((prev) => {
+        if (cause.scope === "dashboard") {
+          return { ...prev, dashboardFilters: prev.dashboardFilters.filter((f) => f.id !== cause.filterId) };
+        }
+        const current = prev.chartConfigs[id];
+        if (!current) return prev;
+        const filters = (current.filters ?? []).filter((f) => f.id !== cause.filterId);
+        return { ...prev, chartConfigs: { ...prev.chartConfigs, [id]: { ...current, filters } } };
+      }),
+    [store, id],
+  );
+
   if (!settings || !resolved) return null;
+
+  // 원래 데이터는 있는데 필터로 모두 빠졌으면 빈 차트 대신 원인 안내
+  if (resolved.ok && resolved.emptyCauses) {
+    return (
+      <EmptyByFilter
+        causes={resolved.emptyCauses}
+        originTitle={(origin) => store.getState().chartConfigs[origin]?.options?.title?.text || "다른 차트"}
+        onRemove={removeCause}
+        onOpenItemFilters={() => openOption({ id, componentType: "filter" })}
+        onOpenDashboardFilters={() => openOption({ id, componentType: "dashboardFilter" })}
+      />
+    );
+  }
 
   const ItemComponent = ITEM_COMPONENTS[settings.type];
   return <ItemComponent id={id} settings={settings} resolved={resolved} openOption={openOption} crossFilter={crossFilter} />;

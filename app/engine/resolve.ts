@@ -20,7 +20,27 @@ import {
   type WidgetType,
 } from "./types/chart-config.types";
 import { createAxisChartOptions } from "./charts/axisChart";
-import { appliedFilters, filterRows, FILTER_COLUMN_TYPE, type ItemFilter } from "./utils/filter";
+import {
+  appliedFilters,
+  describeFilter,
+  filterRows,
+  FILTER_COLUMN_TYPE,
+  missingValues,
+  type ItemFilter,
+} from "./utils/filter";
+
+/** 필터 때문에 남은 행이 없을 때, 원인이 된 조건 하나 */
+export interface EmptyCause {
+  /** 항목 필터면 "item", 대시보드 필터(차트 클릭 포함)면 "dashboard" */
+  scope: "item" | "dashboard";
+  filterId: string;
+  /** 차트 클릭으로 만든 조건이면 그 항목 id */
+  origin?: string;
+  /** "지역 = 서울" */
+  text: string;
+  /** 이 시트에 없는 값 (표기가 다를 수 있음) */
+  missing: string[];
+}
 import { createPieChartOptions } from "./charts/pieChart";
 import { createFunnelChartOptions } from "./charts/funnelChart";
 import { createCalendarChartOptions } from "./charts/calendarChart";
@@ -40,6 +60,13 @@ export type ResolveResult =
       filtered: boolean;
       /** 그중 대시보드 필터 수 */
       dashboardFilters: number;
+      /** 필터 전 시트의 행 수 */
+      sourceRows: number;
+      /**
+       * 필터 때문에 남은 행이 0일 때만: 원인 조건들. 그 조건 하나만으로도 0행이 되는 조건을 먼저,
+       * 없으면(여러 조건이 겹쳐서 0행) 적용된 조건 전부
+       */
+      emptyCauses?: EmptyCause[];
     }
   | { ok: false; reason: 'no-table' | 'missing-slot'; missingSlots: string[] };
 
@@ -135,13 +162,34 @@ export function resolveItem(
       : null,
   );
   const applied = [...itemApplied, ...dashboardApplied];
+  const data = filterRows(dataTable.data, applied);
+
+  // 0행 경고: 원래 행이 있는데 필터로 모두 빠졌으면 어떤 조건 때문인지
+  let emptyCauses: EmptyCause[] | undefined;
+  if (data.length === 0 && dataTable.data.length > 0 && applied.length > 0) {
+    const toCause = (a: (typeof applied)[number], scope: EmptyCause["scope"]): EmptyCause => ({
+      scope,
+      filterId: a.f.id,
+      origin: a.f.origin,
+      text: describeFilter(a.f, a.column),
+      missing: missingValues(a.f, a.column, dataTable.data),
+    });
+    const all = [
+      ...itemApplied.map((a) => ({ a, scope: "item" as const })),
+      ...dashboardApplied.map((a) => ({ a, scope: "dashboard" as const })),
+    ];
+    const alone = all.filter(({ a }) => filterRows(dataTable.data, [a]).length === 0);
+    emptyCauses = (alone.length > 0 ? alone : all).map(({ a, scope }) => toCause(a, scope));
+  }
 
   return {
     ok: true,
     table,
-    data: filterRows(dataTable.data, applied),
+    data,
     filtered: applied.length > 0,
     dashboardFilters: dashboardApplied.length,
+    sourceRows: dataTable.data.length,
+    emptyCauses,
     config: { dataMapping: { dimensions, measures }, options: settings.options, display: settings.display, style: settings.style, resultFilter: settings.resultFilter },
   };
 }
