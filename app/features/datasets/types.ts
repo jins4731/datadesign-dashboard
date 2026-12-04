@@ -14,8 +14,10 @@ export interface DatasetMeta {
   /** 압축된 크기 */
   sizeBytes: number;
   createdAt: string;
-  /** 이 데이터를 쓰는 저장된 대시보드 이름 */
-  usedBy: string[];
+  /** 마지막으로 새 엑셀로 바꾼 시각 (처음 저장이면 createdAt 과 같음) */
+  updatedAt: string;
+  /** 이 데이터를 쓰는 저장된 대시보드 */
+  usedBy: { id: string; name: string }[];
 }
 
 /**
