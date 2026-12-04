@@ -1,435 +1,209 @@
 # 📊 Sheetboard
 
-Excel 데이터를 기반으로 Dataset을 생성하고,
-사용자가 직접 분석 화면을 구성할 수 있는 **Self-Service BI Platform**입니다.
+엑셀 파일 하나로 보고용 대시보드를 만드는 **Self-Service BI** 웹 서비스입니다.
 
-데이터 업로드부터 Dataset Modeling, Visualization,
-Dashboard 구성 및 사용자 인증까지 BI 분석 Workflow를 하나의 환경에서 제공합니다.
+엑셀을 올리면 헤더·날짜·합계 행을 자동으로 정리해 읽고, 템플릿에 컬럼만 연결하거나 차트를 직접 골라
+Drag & Drop으로 대시보드를 구성합니다. 만든 대시보드는 계정별로 저장되고, 필터와 차트 연동으로 바로 분석할 수 있습니다.
 
 🚧 This project is under active development.
 
-🔗 Demo  
+🔗 Demo
 - https://wemake.bar/
-
 
 ---
 
 # 🖥 Preview
 
-
-## Dashboard Builder
-
-사용자가 생성한 Chart를 Drag & Drop 방식으로 배치하여
-분석 Dashboard를 구성할 수 있습니다.
-
+## Dashboard
 
 ![Dashboard Preview](./docs/images/dashboard-preview.png)
 
-
+| 엑셀 정리 단계 | 항목 설정 패널 |
+|---|---|
+| ![엑셀 정리 단계 — 제목 행·2줄 헤더·합계 행이 있는 엑셀을 자동으로 정리](./docs/images/dataset-builder.png) | ![항목 설정 패널 — 서식 탭](./docs/images/chart-builder.png) |
 
 ---
 
 # ✨ 주요 기능
 
+## 📂 엑셀 업로드 · 정리 단계
 
-## 📂 Dataset Builder
+엑셀은 첫 행이 헤더라는 보장이 없어서, 원본 셀 그대로 읽은 뒤 **정리 단계**를 거칩니다.
 
-Excel 데이터를 분석 가능한 Dataset 구조로 변환하고 관리합니다.
+- 헤더 행 자동 감지 (위쪽 제목 행 건너뜀), 병합된 2줄 헤더 합치기
+- 빈·중복 컬럼 이름 정리, 합계·소계 행 감지 후 제외
+- 여러 행을 보고 컬럼 타입 추론 (텍스트 / 숫자 / 날짜)
+  - `"30,000"` · `"15%"` · `"(1,200)"` → 숫자, `N/A` · `-` → 빈 값, 날짜는 `YYYY-MM-DD`로 통일
+- 헤더 행·2줄 헤더·합계 행 제외·컬럼 타입을 직접 고치고, 변환된 값을 미리보기로 확인
+- 시트 하나 = 데이터 하나. 사이드바 "올린 데이터"에서 행·열 수 확인과 삭제
 
-- Excel File Upload
-- Sheet 기반 Dataset 생성
-- Column Metadata 기반 데이터 구조 정의
-- 데이터 타입 및 컬럼 정보 관리
-- Dataset Preview
+## 🧩 템플릿
 
+- 비즈니스 개요 · 매출 요약 · 판매 성과 분석 · 영업 실적 & 고객 현황
+- 템플릿이 요구하는 **역할**(매출액, 날짜, 지역 …)에 내 엑셀 컬럼을 연결하면 대시보드 완성 — 컬럼 이름을 보고 자동 추천
+- 갤러리에서 샘플 데이터로 미리보기, 샘플 엑셀 내려받기, "샘플 데이터로 체험하기"
 
-### Preview
+## 📊 차트 · 위젯 (13종)
 
-![Dataset Builder](./docs/images/dataset-builder.png)
+| 종류 | 항목 |
+|---|---|
+| 축 차트 | 막대 · 라인 · 산점도 (구분별 시리즈, 누적, 가로 막대, 정렬 · 상위 N개) |
+| 비율 · 흐름 | 파이(도넛) · 퍼널 · 트리맵 · 워터폴 |
+| 시간 · 공간 | 달력 히트맵 · 히트맵 · 대한민국 시도 지도 |
+| 위젯 | KPI 카드(전월 대비 · 추이) · 표 · 목표 진행 |
 
+- 날짜 컬럼은 일 / 주 / 월 / 분기 / 연 단위로 묶어 시간 순으로 정렬
+- 지도는 "서울" · "서울시" · "서울특별시 강남구"처럼 다른 표기도 시도로 맞춰 읽음 (2026년 행정구역 기준)
+- 차트와 위젯이 같은 집계 엔진을 써서, 같은 데이터면 숫자가 항상 일치
 
+## ⚙ 항목 설정 패널
 
----
+차트를 가리지 않는 오른쪽 패널에서 **바꾸는 즉시 반영**되고, 취소하면 연 시점으로 되돌립니다.
 
-## 📊 Chart Builder
+- **데이터**: 제목, 슬롯(X축 · 값 · 구분 …)에 컬럼 연결, 집계 방식(합계 · 평균 · 최대 · 최소 · 개수 · 고유 개수)
+- **필터**: 이 항목에만 거는 조건, 합계로 거르기
+- **서식**: 표시 옵션(누적 · 부드러운 선 · 도넛 …), 범례, 값 라벨, 숫자 형식(만 · 억 · 단위), Y축 범위, 색상(항목별 · 순차 팔레트 · 직접 지정)
 
-Dataset 기반으로 분석용 Visualization을 생성합니다.
+## 🔎 필터 · 차트 연동
 
-- Dimension / Measure 기반 Chart 생성
-- Aggregation 설정
+| 기능 | 기준 | 적용 범위 |
+|---|---|---|
+| 항목 필터 | 엑셀 행 하나하나의 값 (텍스트 값 · 숫자 범위 · 날짜 기간) | 그 항목 |
+| 합계로 거르기 | 차트에 그려지는 집계값 (예: 합계 50만 이상인 카테고리만) | 그 항목 |
+| 대시보드 필터 | 컬럼 이름 기준 조건 | 같은 이름의 컬럼이 있는 모든 항목 |
+| 차트끼리 연동 | 막대 · 파이 조각 · 지도 지역 등을 클릭한 값 | 다른 모든 항목 (누른 차트는 선택 값만 강조) |
 
-  - SUM
-  - AVG
-  - COUNT
+![차트끼리 연동 — 파이에서 가전을 누르면 다른 항목이 함께 걸러짐](./docs/images/cross-filter.png)
 
+- 필터가 걸리지 않는 항목은 흐리게 "필터 미적용"과 이유를 표시
+- 필터로 데이터가 모두 빠진 항목은 원인 조건과 "이 시트에는 '서울' 값이 없습니다" 같은 안내, 조건별 해제 버튼
 
-- Chart별 상세 설정
+## 💾 저장 · 관리
 
-  - X Axis
-  - Y Axis
-  - Category
-  - Value
-
-
-### Preview
-
-![Chart Builder](./docs/images/chart-builder.png)
-
-
-
----
-
-## 🖥 Dashboard Builder
-
-사용자가 직접 분석 화면을 구성할 수 있는 Dashboard 환경을 제공합니다.
-
-Features:
-
-- Drag & Drop 기반 Layout 구성
-- Widget 기반 Dashboard 생성
-- Chart Component 배치
-- Dashboard Configuration 관리
-
-
-
----
-
-## 🔐 User Authentication
-
-사용자 기반 서비스 운영을 위한 인증 기능을 구현했습니다.
-
-Features:
-
-- Supabase Authentication 기반 로그인
-- 사용자 Session 관리
-- 사용자별 Dashboard 관리 구조
-- Protected Route 구성
-
-
+- Supabase 로그인, 계정별 대시보드 저장 · 덮어쓰기(Ctrl+S) · 이름 바꾸기 · 복사본 · 삭제
+- 저장하지 않은 변경이 있으면 나갈 때 확인
+- 차트 PNG 저장
 
 ---
 
 # 🏗 Architecture
 
 ```
-                 User
-
-                  ↓
-
-        Supabase Authentication
-
-                  ↓
-
-              React App
-
-                  ↓
-
-          API / Data Layer
-
-                  ↓
-
-       TypeORM + Database
-
-                  ↓
-
-          Dataset Storage
-
-                  ↓
-
-        Chart / Dashboard Engine
+ 브라우저                                          서버 (React Router SSR · Vercel)
+ ┌──────────────────────────────────────────┐    ┌──────────────────────────────┐
+ │ 엑셀 업로드 → 정리 단계(normalizeSheet)   │    │ Supabase Auth (쿠키 세션)     │
+ │        ↓ (메모리, root 상태)               │    │ Drizzle ORM → Supabase       │
+ │ 대시보드 저장소 (항목별 구독)               │ ⇄ │   Postgres `dashboards`       │
+ │        ↓                                  │    │   layoutJson + chartsJson     │
+ │ resolveItem → runEngine → ECharts / 위젯  │    │   (설정 · 매핑 · 데이터 · 필터) │
+ └──────────────────────────────────────────┘    └──────────────────────────────┘
 ```
 
-
-
----
-
-# 📐 Dataset Modeling
-
-
-Excel 데이터를 단순 변환하는 방식이 아닌,
-Metadata 기반 Dataset Model을 설계했습니다.
-
-
-## Sheet → Dataset Mapping
-
-- Excel Sheet 단위 Dataset 생성
-- Dataset별 Column Metadata 관리
-- 분석 가능한 데이터 구조 정의
-
-
-## Column Metadata
-
-
-첫 번째 Row는 Column Metadata로 사용합니다.
-
-
-Example:
-
-
-| id | name | age |
-|---|---|---|
-| 1 | Kim | 28 |
-| 2 | Lee | 31 |
-
-
-Data Structure:
-
+- **업로드 데이터는 DB에 따로 저장하지 않고** 브라우저 메모리에 두며, 대시보드를 저장할 때 설정과 함께 `chartsJson`에 들어갑니다.
+- **차트 엔진 (늦은 연결)**: 항목 설정은 실제 컬럼명이 아니라 슬롯 · 역할 참조를 들고 있고, 그릴 때마다 실제 컬럼으로 해석합니다.
 
 ```
-Column Metadata
-
-        ↓
-
-Raw Data
-
-        ↓
-
-Dataset
-
-        ↓
-
-Visualization
+항목 슬롯(ITEM_SPECS) → 항목 설정(ChartSettings: bind · filters · display · style)
+  → 매핑(DataMapping: 역할 → 컬럼) → resolveItem(필터 적용)
+  → groupBy · aggregate · 날짜 묶기 → 합계로 거르기 → 차트별 ECharts 옵션
 ```
-
-
-
----
-
-# 🧩 Screen Configuration
-
-
-## Authentication
-
-- Login
-- User Session Management
-- Protected Route 구성
-
-
-
-## Upload
-
-Excel 데이터를 Dataset으로 생성합니다.
-
-Features:
-
-- Excel Upload
-- Sheet Preview
-- Dataset 생성
-
-
-
-## Data Visualization
-
-Dataset 기반 Dashboard를 구성합니다.
-
-Features:
-
-- Chart 생성
-- Chart Configuration
-- Dashboard Layout 구성
-
-
 
 ---
 
 # 🛠 Tech Stack
 
+| 분야 | 사용 기술 |
+|---|---|
+| Framework | React 19, React Router v7 (framework mode, SSR), TypeScript, Vite |
+| UI | Tailwind CSS v4, shadcn/ui (Radix UI), Lucide Icons, motion |
+| 차트 · 레이아웃 | Apache ECharts 6, echarts-for-react, flexlayout-react |
+| 데이터 | xlsx (SheetJS) |
+| 인증 · DB | Supabase Auth (`@supabase/ssr`), Supabase Postgres, Drizzle ORM, postgres.js |
+| 배포 | Vercel (`icn1`), Dockerfile |
 
-## Frontend
+---
 
-- React 19
-- TypeScript
-- React Router v7
-- Vite
+# 🚀 시작하기
 
+```bash
+npm install
+npm run dev          # 개발 서버
+npm run typecheck    # 라우트 타입 생성 + tsc
+npm run build        # 프로덕션 빌드
+npm run start        # 빌드 결과 실행
+npx drizzle-kit push # app/server/db/schema.ts 를 DB에 반영
+```
 
+`.env`
 
-## UI / Design System
+```
+SUPABASE_URL=...
+SUPABASE_ANON_KEY=...
+DATABASE_URL=...     # Supabase Postgres (Transaction mode pooler)
+```
 
-- Tailwind CSS
-- shadcn/ui
-- Radix UI
-- Material UI
-- MUI X TreeView
-- Lucide Icons
+---
 
+# 📁 Project Structure
 
-
-## Backend & Database
-
-- TypeORM
-- better-sqlite3
-- Supabase
-
-
-
-## Authentication
-
-- Supabase Auth
-
-
-
-## Data & Visualization
-
-- Apache ECharts
-- echarts-for-react
-- xlsx
-
-
-
-## Dashboard & Interaction
-
-- flexlayout-react
-- motion
-
-
-
-## Form & Validation
-
-- React Hook Form
-- Zod
-
-
+```
+app/
+├── engine/                  # 차트 엔진 (순수 함수)
+│   ├── items/               #   항목 종류별 슬롯 · 표시 옵션 선언
+│   ├── charts/              #   차트별 ECharts 옵션 빌더
+│   ├── utils/               #   집계 · 날짜 묶기 · 필터 · 연동 · 숫자 형식
+│   ├── geo/                 #   대한민국 시도 지도 데이터 (출처: engine/geo/README.md)
+│   └── resolve.ts           #   설정 + 매핑 + 데이터 → 엔진 입력
+├── features/
+│   ├── fileupload/          # 엑셀 업로드 · 정리 단계
+│   ├── templates/           # 템플릿 정의 · 갤러리 · 컬럼 매핑
+│   ├── datavisualization/   # 대시보드 (저장소 · 설정 패널 · 필터 패널)
+│   ├── home/ marketing/ legal/ auth/ app-shell/
+├── server/                  # 인증 · DB (*.server.ts)
+└── routes.ts
+```
 
 ---
 
 # 🔥 Technical Challenges
 
+## 1. 정리되지 않은 엑셀을 분석 가능한 데이터로
 
-## 1. Metadata 기반 Dataset Architecture
+실무 엑셀은 제목 행, 병합된 2줄 헤더, 합계 행, `"30,000원"` 같은 문자열 숫자가 섞여 있습니다.
+첫 행을 헤더로 가정하지 않고 원본 셀을 읽은 뒤, 헤더 위치 · 타입 · 합계 행을 **추론하고 사용자가 고칠 수 있는 정리 단계**를 두었습니다.
 
+## 2. 템플릿과 내 데이터를 잇는 늦은 연결
 
-### Problem
+템플릿 항목이 실제 컬럼명을 들고 있으면 엑셀마다 템플릿을 다시 만들어야 합니다.
+항목은 "매출액" 같은 **역할**만 참조하고, 그릴 때 매핑으로 실제 컬럼을 찾도록 해서 매핑만 바꾸면 전체 대시보드가 다시 그려집니다.
 
-Excel 데이터는 자유도가 높아
-일관된 분석 구조를 만들기 어렵습니다.
+## 3. 항목 하나를 바꿀 때 전체가 다시 그려지는 문제
 
+설정을 React 상태 하나에 두면 항목 하나만 바꿔도 모든 차트가 다시 계산됐습니다.
+옵저버 패턴 저장소 + `useSyncExternalStore` 셀렉터로 **항목마다 자기 설정만 구독**하게 해, 바뀐 항목만 다시 그립니다.
 
-### Solution
+## 4. 날짜 정렬과 한국어 라벨
 
-Column Metadata 기반 Dataset Model을 설계하여
+"2025년 10월"은 글자 순서로 "2025년 2월"보다 앞에 옵니다.
+`2025-Q1` · `2025-W03`처럼 문자열 정렬이 곧 시간 순인 형식으로 묶고 정렬한 뒤에만 한국어 라벨로 바꿉니다.
 
-```
-Excel
+## 5. 차트끼리 연동
 
-↓
-
-Metadata Model
-
-↓
-
-Dataset
-
-↓
-
-Visualization
-```
-
-데이터 흐름을 명확하게 분리했습니다.
-
-
-
----
-
-## 2. Dynamic Dashboard System
-
-
-### Problem
-
-사용자가 원하는 형태로 분석 화면을 구성할 수 있는
-Flexible한 Layout 구조가 필요했습니다.
-
-
-### Solution
-
-- Widget 기반 Component Architecture
-- Drag & Drop Layout 적용
-- Dashboard Configuration 관리
-
-
-
----
-
-## 3. 사용자 기반 서비스 구조
-
-
-### Problem
-
-개인 분석 도구가 아닌
-사용자별 데이터와 Dashboard를 관리할 수 있는 구조가 필요했습니다.
-
-
-### Solution
-
-- Supabase Authentication 적용
-- Session 기반 사용자 관리
-- TypeORM Entity 기반 데이터 관리
-- Database Layer 구성
-
-
-
----
-
-# 🚀 Project Goal
-
-
-BI 도구는 데이터 모델링과 분석 과정에서 높은 진입 장벽을 가지고 있습니다.
-
-
-본 프로젝트는 사용자가 직접 데이터를 업로드하고,
-
-
-```
-Authentication
-
-        ↓
-
-Dataset Modeling
-
-        ↓
-
-Visualization
-
-        ↓
-
-Dashboard
-```
-
-
-까지 연결되는 Self-Service BI 환경 구축을 목표로 합니다.
-
-
+클릭한 값을 대시보드 필터로 바꾸되, 누른 차트 자신은 거르지 않고 선택 값만 강조합니다.
+날짜 축은 클릭한 구간(월 · 분기 · ISO 주)을 기간으로, 지도는 그 시도로 정규화되는 원래 표기들로 바꿉니다.
+과정에서 `echarts-for-react`가 이벤트 핸들러를 해제하지 못해 클릭 처리가 쌓이는 문제를 찾아, 핸들러를 고정하고 ref로 최신 함수를 부르도록 했습니다.
 
 ---
 
 # 📌 Future Plans
 
-
-- 📤 Dataset / Dashboard Export 기능
-- 💾 Dashboard Configuration 저장 및 불러오기
-- 📊 추가 Visualization Component 개발
-
-  - Heatmap
-  - Stacked Chart
-  - Custom Chart
-
-
-- 🤖 AI 기반 Chart Recommendation
-- 📈 Dashboard Sharing 기능
-- 🔐 Role Based Access Control (RBAC)
-
-
+- 📤 대시보드 공유 · 내보내기 (PDF / 이미지)
+- 🗂 업로드 데이터 별도 보관 · 다시 불러오기
+- 🤖 데이터에 맞는 차트 · 템플릿 추천
+- 🔐 팀 · 권한 관리
 
 ---
 
-# 👀 Summary
+# 📝 License · Attribution
 
-
-Excel 데이터를 Dataset으로 구조화하고,
-
-Dimension / Measure 기반 Visualization과
-
-사용자 기반 Dashboard Builder를 제공하는
-
-
-**Web 기반 Self-Service BI Platform 프로젝트입니다.**
+- 대한민국 시도 지도: 통계청 SGIS(공공누리 제1유형) · [vuski/admdongkor](https://github.com/vuski/admdongkor) (CC BY 4.0), 2026-10-01 기준. 지도 차트 아래에 출처를 표시합니다.
