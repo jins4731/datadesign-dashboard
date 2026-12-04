@@ -2,7 +2,8 @@ import { memo, useCallback, useMemo } from "react";
 import { resolveItem } from "~/engine/resolve";
 import type { ActiveOption } from "../../pages/visualization";
 import { useDashboard, useDashboardStore } from "../store/dashboardStore";
-import { isActiveFilter, type ItemFilter } from "~/engine/utils/filter";
+import { dashboardFilterMiss, describeFilter, isActiveFilter, type ItemFilter } from "~/engine/utils/filter";
+import { FilterX } from "lucide-react";
 import { ITEM_COMPONENTS } from "./itemRegistry";
 import { EmptyByFilter } from "./widgets/emptyByFilter";
 import type { EmptyCause } from "~/engine/resolve";
@@ -71,6 +72,19 @@ export const ItemContainer = memo(function ItemContainer({
     [store, id],
   );
 
+  // 필터 적용 범위: 대시보드 필터(다른 차트 클릭 포함)가 있는데 이 항목에는 하나도 걸리지 않으면 이유와 함께 흐리게.
+  // 이 항목에서 클릭해 만든 조건은 자기 자신에 걸지 않으므로 제외 (선택한 값을 강조하는 중)
+  const missReasons = useMemo(() => {
+    if (!resolved?.ok || resolved.dashboardFilters > 0) return null;
+    const others = dashboardFilters.filter((f) => isActiveFilter(f) && f.origin !== id);
+    if (others.length === 0) return null;
+    const columnTypes = new Map(resolved.table.children.map((c) => [c.label, c.type]));
+    return others.map((f) => {
+      const column = "column" in f.ref ? f.ref.column : "";
+      return `${describeFilter(f, column)}: ${dashboardFilterMiss(f, columnTypes) ?? "적용 안 됨"}`;
+    });
+  }, [resolved, dashboardFilters, id]);
+
   if (!settings || !resolved) return null;
 
   // 원래 데이터는 있는데 필터로 모두 빠졌으면 빈 차트 대신 원인 안내
@@ -87,5 +101,26 @@ export const ItemContainer = memo(function ItemContainer({
   }
 
   const ItemComponent = ITEM_COMPONENTS[settings.type];
-  return <ItemComponent id={id} settings={settings} resolved={resolved} openOption={openOption} crossFilter={crossFilter} />;
+  const item = <ItemComponent id={id} settings={settings} resolved={resolved} openOption={openOption} crossFilter={crossFilter} />;
+  if (!missReasons || !resolved.ok) return item;
+
+  const reason = [
+    `대시보드 필터가 이 항목에는 적용되지 않습니다 (시트: ${resolved.table.label})`,
+    ...missReasons.map((r) => `· ${r}`),
+  ].join("\n");
+  return (
+    // 걸러지지 않은 항목: 흐리게 (마우스를 올리면 원래대로 읽을 수 있게)
+    <div className="group/scope relative h-full w-full">
+      <div className="h-full w-full opacity-40 transition-opacity duration-150 group-hover/scope:opacity-100">{item}</div>
+      <span
+        role="note"
+        title={reason}
+        aria-label={reason}
+        className="pointer-events-auto absolute left-2 top-1.5 z-10 inline-flex items-center gap-1 rounded-md border bg-background/95 px-1.5 py-0.5 text-[11px] text-muted-foreground shadow-sm"
+      >
+        <FilterX className="h-3 w-3" aria-hidden />
+        필터 미적용
+      </span>
+    </div>
+  );
 });
