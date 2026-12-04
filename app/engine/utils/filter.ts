@@ -52,6 +52,23 @@ export function missingValues(f: ItemFilter, column: string, rows: Record<string
   return (f.values ?? []).filter((v) => !present.has(v));
 }
 
+const TYPE_NAME: Record<string, string> = { string: "텍스트", number: "숫자", date: "날짜" };
+
+/**
+ * 대시보드 필터가 이 시트에 걸리지 않는 이유 (걸리면 null).
+ * 대시보드 필터는 컬럼 이름 + 종류로 걸리므로, 이 시트에 같은 이름의 컬럼이 없거나 종류가 다르면 적용되지 않음
+ */
+export function dashboardFilterMiss(f: ItemFilter, columnTypes: Map<string, string>): string | null {
+  if (!("column" in f.ref)) return null;
+  const column = f.ref.column;
+  const type = columnTypes.get(column);
+  if (type === undefined) return `'${column}' 컬럼이 없음`;
+  if (type !== FILTER_COLUMN_TYPE[f.kind]) {
+    return `'${column}' 컬럼이 ${TYPE_NAME[type] ?? type}라서 ${TYPE_NAME[FILTER_COLUMN_TYPE[f.kind]]} 조건이 맞지 않음`;
+  }
+  return null;
+}
+
 /** 저장할 대시보드 필터 (차트 클릭으로 만든 연동 필터는 임시 상태라 제외) */
 export const savedFilters = (filters: ItemFilter[]) => filters.filter((f) => !f.origin);
 
