@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { BarChart, ChevronsUpDown, Home, LayoutTemplate, LogOut, Sheet, Upload, X } from "lucide-react";
-import { Link, useFetcher, useLocation, useSubmit } from "react-router";
+import { BarChart, ChevronsUpDown, FileUp, Home, LayoutTemplate, LogOut, MoreHorizontal, Sheet, Trash2, Upload } from "lucide-react";
+import { Link, useFetcher, useLocation, useNavigate, useSubmit } from "react-router";
 import { Button } from "~/common/components/ui/button";
 import {
   Dialog,
@@ -41,7 +41,7 @@ interface DataRow {
   columnCount: number;
   saved: boolean;
   /** 이 데이터를 쓰는 저장된 대시보드 */
-  usedBy: string[];
+  usedBy: { id: string; name: string }[];
   children: unknown[];
 }
 
@@ -73,6 +73,7 @@ export function AppSidebar({
   deleteNode: (node: { id: string; label: string; children: any[] }) => void;
 }) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const submit = useSubmit();
   const [confirmDelete, setConfirmDelete] = useState<DataRow | null>(null);
   const deleteFetcher = useFetcher<{ ok: boolean; id?: string }>();
@@ -169,14 +170,26 @@ export function AppSidebar({
                           </span>
                         </div>
                       </SidebarMenuButton>
-                      <SidebarMenuAction
-                        showOnHover
-                        aria-label={`${row.label} 데이터 삭제`}
-                        title="데이터 삭제"
-                        onClick={() => setConfirmDelete(row)}
-                      >
-                        <X />
-                      </SidebarMenuAction>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <SidebarMenuAction showOnHover aria-label={`${row.label} 데이터 메뉴`} title="데이터 메뉴">
+                            <MoreHorizontal />
+                          </SidebarMenuAction>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent side="right" align="start" className="w-52">
+                          {row.saved && (
+                            // 같은 양식의 새 엑셀로 내용만 바꿈 → 이 데이터를 쓰는 대시보드가 모두 갱신
+                            <DropdownMenuItem onSelect={() => navigate(`/fileupload?replace=${encodeURIComponent(row.id)}`)}>
+                              <FileUp className="h-4 w-4" />
+                              새 엑셀로 바꾸기
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(row)}>
+                            <Trash2 className="h-4 w-4" />
+                            삭제…
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </SidebarMenuItem>
                   ))}
                 </SidebarMenu>
@@ -232,7 +245,7 @@ export function AppSidebar({
           </DialogHeader>
           {confirmDelete?.saved && confirmDelete.usedBy.length > 0 && (
             <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
-              저장된 대시보드 {confirmDelete.usedBy.length}개에서 사용 중입니다 ({confirmDelete.usedBy.slice(0, 3).map((n) => `"${n}"`).join(", ")}
+              저장된 대시보드 {confirmDelete.usedBy.length}개에서 사용 중입니다 ({confirmDelete.usedBy.slice(0, 3).map((b) => `"${b.name}"`).join(", ")}
               {confirmDelete.usedBy.length > 3 && ` 외 ${confirmDelete.usedBy.length - 3}개`}). 삭제하면 그 대시보드의 항목이 비어 보입니다.
             </p>
           )}
